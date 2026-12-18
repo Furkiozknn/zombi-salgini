@@ -1,0 +1,11 @@
+# Godot önbelleği
+.godot/
+
+# Test ve ölçüm çıktıları
+ekran/
+_gecici/
+araclar/son_*.txt
+
+*.log
+*.tmp
+Thumbs.db

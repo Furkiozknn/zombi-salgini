@@ -1,0 +1,473 @@
+extends Node2D
+## Oyunun akışı: ana menü, koşu, duraklatma, tezgâh, sonuç. Simülasyonu sabit adımla ilerletir, olayları
+## görüntüye, sese ve göstergeye dağıtır.
+
+const S = preload("res://scripts/sim/sabit.gd")
+const P = preload("res://scripts/oyun/palet.gd")
+const Dunya = preload("res://scripts/sim/dunya.gd")
+const Komut = preload("res://scripts/sim/komut.gd")
+const Sahne = preload("res://scripts/oyun/sahne.gd")
+const Arayuz = preload("res://scripts/oyun/arayuz.gd")
+const Girdi = preload("res://scripts/oyun/girdi.gd")
+const Ses = preload("res://scripts/oyun/ses.gd")
+
+const ADIM := 1.0 / 60.0
+const KAYIT := "user://kayit.json"
+
+var dunya
+var sahne
+var arayuz
+var ses
+var girdiler: Array = []
+var durum := "menu"              # menu, oyun, duraklat, tezgah, sonuc
+var kisi := 1
+var tohum := 0
+var yazi: SystemFont
+var kalin: SystemFont
+var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true}
+var oto_mod := ""
+var profil_mod := ""
+var etiket := "x"
+var bot_komutlari: Array = []    # profil/otomasyon doldurursa insan girdisinin yerine geçer
+var _katman: CanvasLayer
+var _ekran: Control
+var _birikim := 0.0
+var _fare := Vector2.ZERO
+var _sonuc_bekle := 0.0
+var _inilti := 2.0
+var _fark_ses := 0.0
+var _menu_kamera := Vector2.ZERO
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(P.GECE_0)
+	yazi = SystemFont.new()
+	yazi.font_names = PackedStringArray(["Segoe UI", "Arial", "Noto Sans"])
+	yazi.font_weight = 600
+	kalin = SystemFont.new()
+	kalin.font_names = PackedStringArray(["Segoe UI", "Arial", "Noto Sans"])
+	kalin.font_weight = 800
+	Girdi.eylemleri_kur()
+	_kayit_oku()
+	ses = Ses.new()
+	add_child(ses)
+	ses.acik = kayit["ses"]
+	sahne = Sahne.new()
+	add_child(sahne)
+	sahne.sarsinti_acik = kayit["sarsinti"]
+	_katman = CanvasLayer.new()
+	_katman.layer = 10
+	add_child(_katman)
+	arayuz = Arayuz.new()
+	arayuz.yazi = yazi
+	_katman.add_child(arayuz)
+	arayuz.visible = false
+	_ekran = Control.new()
+	_ekran.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ekran.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_katman.add_child(_ekran)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--oto="):
+			oto_mod = a.substr(6)
+		elif a.begins_with("--profil="):
+			profil_mod = a.substr(9)
+		elif a.begins_with("--etiket="):
+			etiket = a.substr(9)
+		elif a.begins_with("--tohum="):
+			tohum = int(a.substr(8))
+	_menu()
+	if oto_mod != "":
+		var o: Node = load("res://scripts/oto.gd").new()
+		o.ana = self
+		add_child(o)
+	elif profil_mod != "":
+		var pr: Node = load("res://scripts/profil.gd").new()
+		pr.ana = self
+		add_child(pr)
+
+# ------------------------------------------------------------------ kayıt
+
+func _kayit_oku() -> void:
+	if not FileAccess.file_exists(KAYIT):
+		return
+	var f := FileAccess.open(KAYIT, FileAccess.READ)
+	if f == null:
+		return
+	var v = JSON.parse_string(f.get_as_text())
+	if typeof(v) != TYPE_DICTIONARY:
+		return
+	for k in kayit:
+		if v.has(k) and typeof(v[k]) == typeof(kayit[k]):
+			kayit[k] = v[k]
+		elif v.has(k) and typeof(kayit[k]) == TYPE_INT and typeof(v[k]) == TYPE_FLOAT:
+			kayit[k] = int(v[k])
+
+func _kayit_yaz() -> void:
+	var f := FileAccess.open(KAYIT, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(kayit))
+
+# ------------------------------------------------------------------ ekranlar
+
+func _temizle() -> void:
+	for c in _ekran.get_children():
+		c.queue_free()
+
+func _stil(kenar: Color, zemin: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = zemin
+	s.border_color = kenar
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(6)
+	s.content_margin_left = 16
+	s.content_margin_right = 16
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 4
+	s.shadow_offset = Vector2(0, 3)
+	return s
+
+func _dugme(metin: String, r: Rect2, f: Callable, boy := 22) -> Button:
+	var b := Button.new()
+	b.text = metin
+	b.position = r.position
+	b.size = r.size
+	b.add_theme_font_override("font", yazi)
+	b.add_theme_font_size_override("font_size", boy)
+	b.add_theme_color_override("font_color", P.KUM)
+	b.add_theme_color_override("font_hover_color", P.FENER)
+	b.add_theme_color_override("font_focus_color", P.FENER)
+	b.add_theme_color_override("font_pressed_color", P.FENER)
+	b.add_theme_color_override("font_disabled_color", Color(P.SOLUK, 0.4))
+	b.add_theme_stylebox_override("normal", _stil(Color(P.GECE_4, 0.8), Color(P.GECE_1, 0.92)))
+	b.add_theme_stylebox_override("hover", _stil(P.FENER, Color(P.GECE_2, 0.96)))
+	b.add_theme_stylebox_override("focus", _stil(P.FENER, Color(P.GECE_2, 0.96)))
+	b.add_theme_stylebox_override("pressed", _stil(P.FENER, P.GECE_0))
+	b.add_theme_stylebox_override("disabled", _stil(Color(P.GECE_4, 0.3), Color(P.GECE_1, 0.6)))
+	b.pressed.connect(func():
+		ses.cal("tus", -6.0)
+		f.call())
+	_ekran.add_child(b)
+	return b
+
+func _etiket(metin: String, r: Rect2, boy: int, renk: Color, font: Font = null, hiza := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.text = metin
+	l.position = r.position
+	l.size = r.size
+	l.horizontal_alignment = hiza
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", font if font else yazi)
+	l.add_theme_font_size_override("font_size", boy)
+	l.add_theme_color_override("font_color", renk)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	l.add_theme_constant_override("outline_size", 6)
+	_ekran.add_child(l)
+	return l
+
+func _panel(r: Rect2) -> Panel:
+	var p := Panel.new()
+	p.position = r.position
+	p.size = r.size
+	var s := _stil(Color(P.GECE_4, 0.9), Color(0.035, 0.05, 0.07, 0.93))
+	s.set_corner_radius_all(10)
+	p.add_theme_stylebox_override("panel", s)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ekran.add_child(p)
+	return p
+
+func _ekran_boyu() -> Vector2:
+	return get_viewport_rect().size
+
+func _menu() -> void:
+	durum = "menu"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	arayuz.visible = false
+	ses.dongu(0.0, 0.0)
+	# arka planda yaşayan bir şehir
+	dunya = Dunya.new(tohum if tohum != 0 else 4242, 1)
+	dunya.oyuncular[0].olu = true
+	sahne.kur(dunya)
+	_menu_kamera = dunya.harita.baslangic
+	_temizle()
+	var e := _ekran_boyu()
+	var cx := e.x * 0.5
+	var perde := ColorRect.new()
+	perde.color = Color(0, 0, 0, 0.35)
+	perde.set_anchors_preset(Control.PRESET_FULL_RECT)
+	perde.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ekran.add_child(perde)
+	_etiket("ZOMBİ SALGINI", Rect2(0, 70, e.x, 90), 72, P.KUM, kalin)
+	var cizgi := ColorRect.new()
+	cizgi.color = P.ALARM
+	cizgi.position = Vector2(cx - 120, 166)
+	cizgi.size = Vector2(240, 4)
+	_ekran.add_child(cizgi)
+	_etiket("Gece şehirde kaç, savaş, tahliye pistine ulaş.", Rect2(0, 182, e.x, 34), 22, P.SOLUK)
+	var y := 250.0
+	var ilk := _dugme("Tek kişi", Rect2(cx - 170, y, 340, 54), func(): basla(1))
+	y += 64
+	_dugme("İki kişi (aynı ekran)", Rect2(cx - 170, y, 340, 54), func(): basla(2))
+	y += 64
+	_dugme("Nasıl oynanır", Rect2(cx - 170, y, 340, 48), _nasil, 20)
+	y += 58
+	_dugme("Ses: %s" % ("Açık" if kayit["ses"] else "Kapalı"), Rect2(cx - 170, y, 166, 44), func():
+		kayit["ses"] = not kayit["ses"]
+		ses.acik = kayit["ses"]
+		_kayit_yaz()
+		_menu(), 18)
+	_dugme("Sarsıntı: %s" % ("Açık" if kayit["sarsinti"] else "Kapalı"), Rect2(cx + 4, y, 166, 44), func():
+		kayit["sarsinti"] = not kayit["sarsinti"]
+		sahne.sarsinti_acik = kayit["sarsinti"]
+		_kayit_yaz()
+		_menu(), 18)
+	y += 54
+	if not OS.has_feature("web"):
+		_dugme("Çıkış", Rect2(cx - 170, y, 340, 44), func(): get_tree().quit(), 18)
+	var ist := "Koşu %d  ·  Kurtuluş %d  ·  Toplam zombi %d" % [kayit["kosu"], kayit["kurtulus"], kayit["oldurme"]]
+	if kayit["en_iyi"] > 0.0:
+		ist += "  ·  En hızlı kurtuluş %s" % _sure(kayit["en_iyi"])
+	_etiket(ist, Rect2(0, e.y - 50, e.x, 30), 16, P.SOLUK)
+	ilk.grab_focus()
+
+func _nasil() -> void:
+	_temizle()
+	var e := _ekran_boyu()
+	_panel(Rect2(e.x * 0.5 - 430, 60, 860, e.y - 120))
+	_etiket("Nasıl oynanır", Rect2(0, 80, e.x, 44), 34, P.KUM, kalin)
+	var m := "Amaç: yanıp sönen sarı ışıklı dolaplardan üç telsiz pilini topla, şehrin öbür ucundaki tahliye pistine git, telsizle helikopter çağır, gelene kadar dayan ve piste bin. Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur. Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al. Sürü gelmeden önce uyarılırsın.\n\n1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · 1-4 ya da tekerlek silah\n\n2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah. Oyun kolu da olur.\n\nİki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat."
+	_etiket(m, Rect2(e.x * 0.5 - 400, 136, 800, e.y - 260), 18, P.KUM, null, HORIZONTAL_ALIGNMENT_LEFT)
+	_dugme("Geri", Rect2(e.x * 0.5 - 100, e.y - 120, 200, 48), _menu).grab_focus()
+
+func basla(n: int) -> void:
+	kisi = n
+	var t := tohum if tohum != 0 else randi() % 1000000 + 1
+	dunya = Dunya.new(t, n)
+	sahne.kur(dunya)
+	sahne.serbest = false
+	girdiler = [Girdi.new(1)]
+	var kollar := Input.get_connected_joypads()
+	if n == 2:
+		girdiler.append(Girdi.new(2))
+		if kollar.size() > 0:
+			girdiler[1].kol = kollar[0]
+	elif kollar.size() > 0:
+		girdiler[0].kol = kollar[0]
+	arayuz.dunya = dunya
+	arayuz.sahne = sahne
+	arayuz.kisi = n
+	arayuz.visible = true
+	_temizle()
+	durum = "oyun"
+	_birikim = 0.0
+	_sonuc_bekle = 0.0
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if oto_mod == "" and profil_mod == "" else Input.MOUSE_MODE_VISIBLE
+	kayit["kosu"] += 1
+	_kayit_yaz()
+	arayuz.bildir("Işıklı dolaplardan 3 telsiz pili topla. Silah sesi zombileri çeker.", P.KUM)
+
+func _duraklat() -> void:
+	durum = "duraklat"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_temizle()
+	var e := _ekran_boyu()
+	_panel(Rect2(e.x * 0.5 - 200, e.y * 0.5 - 150, 400, 300))
+	_etiket("Duraklatıldı", Rect2(0, e.y * 0.5 - 130, e.x, 44), 32, P.KUM, kalin)
+	_dugme("Devam", Rect2(e.x * 0.5 - 150, e.y * 0.5 - 60, 300, 50), _devam).grab_focus()
+	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 0, 300, 50), func(): basla(kisi))
+	_dugme("Ana menü", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 60, 300, 50), _menu)
+
+func _devam() -> void:
+	_temizle()
+	durum = "oyun"
+	dunya.tezgah_acik = -1
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if oto_mod == "" and profil_mod == "" else Input.MOUSE_MODE_VISIBLE
+
+func _tezgah() -> void:
+	durum = "tezgah"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_temizle()
+	var no: int = dunya.tezgah_acik
+	var o = dunya.oyuncular[no - 1]
+	var e := _ekran_boyu()
+	_panel(Rect2(e.x * 0.5 - 300, e.y * 0.5 - 220, 600, 440))
+	_etiket("Tezgâh", Rect2(0, e.y * 0.5 - 200, e.x, 44), 32, P.KUM, kalin)
+	_etiket("Parça: %d  ·  her geliştirme %d parça" % [o.parca, S.GELISTIRME_FIYAT], Rect2(0, e.y * 0.5 - 156, e.x, 28), 18, P.SOLUK)
+	var ilk: Button = null
+	for i in S.GELISTIRMELER.size():
+		var g: Dictionary = S.GELISTIRMELER[i]
+		var alindi: bool = o.gelis.has(g["id"])
+		var m := "%d  %s: %s" % [i + 1, g["ad"], g["acik"]] + ("  (alındı)" if alindi else "")
+		var b := _dugme(m, Rect2(e.x * 0.5 - 270, e.y * 0.5 - 116 + i * 62, 540, 52), func():
+			dunya.gelistir(no, g["id"])
+			_tezgah(), 17)
+		b.disabled = alindi or o.parca < S.GELISTIRME_FIYAT
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if ilk == null and not b.disabled:
+			ilk = b
+	var k := _dugme("Kapat (Esc)", Rect2(e.x * 0.5 - 100, e.y * 0.5 + 150, 200, 46), _devam, 18)
+	(ilk if ilk else k).grab_focus()
+
+func _sonuc() -> void:
+	durum = "sonuc"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ses.dongu(0.0, 0.0)
+	var kurtuldu: bool = dunya.sonuc == "kurtuldu"
+	var oldurme := 0
+	var ates := 0
+	var isabet := 0
+	var mesafe := 0.0
+	for o in dunya.oyuncular:
+		oldurme += o.oldurme
+		ates += o.ates
+		isabet += o.isabet
+		mesafe += o.mesafe
+	kayit["oldurme"] += oldurme
+	if kurtuldu:
+		kayit["kurtulus"] += 1
+		if kayit["en_iyi"] <= 0.0 or dunya.zaman < kayit["en_iyi"]:
+			kayit["en_iyi"] = dunya.zaman
+	_kayit_yaz()
+	_temizle()
+	var e := _ekran_boyu()
+	_panel(Rect2(e.x * 0.5 - 300, e.y * 0.5 - 210, 600, 420))
+	_etiket("KURTULDUN" if kurtuldu else "SALGIN SENİ YUTTU", Rect2(0, e.y * 0.5 - 190, e.x, 60), 44, P.FENER if kurtuldu else P.ALARM, kalin)
+	var bolge := int(dunya.harita.bolge(dunya.merkez()) * 100.0)
+	var m := "Süre: %s\nÖldürülen zombi: %d\nİsabet: %%%d\nYol: %d m\n" % [_sure(dunya.zaman), oldurme, int(100.0 * isabet / maxf(ates, 1.0)), int(mesafe / S.T * 2.0)]
+	if not kurtuldu:
+		m += "Yolun %%%d kadarı geçildi  ·  telsiz pili %d / %d" % [bolge, dunya.pil, S.PIL_GEREK]
+	else:
+		m += "Atlatılan sürü: %d" % dunya.suru_sayisi
+	_etiket(m, Rect2(0, e.y * 0.5 - 110, e.x, 200), 22, P.KUM)
+	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 230, e.y * 0.5 + 120, 220, 54), func(): basla(kisi)).grab_focus()
+	_dugme("Ana menü", Rect2(e.x * 0.5 + 10, e.y * 0.5 + 120, 220, 54), _menu)
+
+func _sure(sn: float) -> String:
+	return "%d:%02d" % [int(sn) / 60, int(sn) % 60]
+
+# ------------------------------------------------------------------ girdi
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		_fare = e.position
+	if e is InputEventMouseButton and e.pressed and durum == "oyun" and girdiler.size() > 0:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			girdiler[0].kay = -1
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			girdiler[0].kay = 1
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_ESCAPE or e.keycode == KEY_P:
+			if durum == "oyun":
+				_duraklat()
+			elif durum == "duraklat" or durum == "tezgah":
+				_devam()
+			get_viewport().set_input_as_handled()
+		elif durum == "tezgah" and e.keycode >= KEY_1 and e.keycode <= KEY_4:
+			dunya.gelistir(dunya.tezgah_acik, S.GELISTIRMELER[e.keycode - KEY_1]["id"])
+			_tezgah()
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and durum == "oyun":
+		_duraklat()
+
+func fare_dunya() -> Vector2:
+	return get_viewport().get_canvas_transform().affine_inverse() * _fare
+
+# ------------------------------------------------------------------ kare
+
+func _process(delta: float) -> void:
+	if durum == "menu":
+		_menu_kamera += Vector2(26, -10) * delta
+		sahne.serbest = true
+		sahne.serbest_konum = _menu_kamera
+		dunya._izgara_kur()
+		for z in dunya.zombiler.duplicate():
+			dunya._zombi_adim(z, delta)
+		return
+	if durum != "oyun":
+		return
+	var fd := fare_dunya()
+	girdiler[0].fare_dunya = fd
+	girdiler[0].fare_var = true
+	_birikim = minf(_birikim + delta, ADIM * 4.0)
+	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN else Vector2(-1, -1)
+	var adim_sayisi := 0
+	while _birikim >= ADIM and adim_sayisi < 4:
+		_birikim -= ADIM
+		adim_sayisi += 1
+		var ks := []
+		for i in dunya.oyuncular.size():
+			if i < bot_komutlari.size() and bot_komutlari[i] != null:
+				ks.append(bot_komutlari[i])
+			else:
+				ks.append(girdiler[i].komut(dunya.oyuncular[i], dunya))
+		dunya.adim(ADIM, ks)
+		_olaylar()
+		if dunya.tezgah_acik >= 0 and profil_mod == "" and oto_mod == "":
+			_tezgah()
+			break
+	ses.dinleyici = dunya.merkez()
+	var dusuk := 0.0
+	for o in dunya.oyuncular:
+		if o.ayakta() and o.can < o.can_max * 0.3:
+			dusuk = 1.0
+	var pervane := 0.0
+	if dunya.faz == "inis":
+		pervane = 1.0
+	elif dunya.faz == "final" and dunya.final_sure < 12.0:
+		pervane = 1.0 - dunya.final_sure / 12.0
+	ses.dongu(pervane, dusuk)
+	_ortam_sesi(delta)
+	if dunya.faz == "bitti":
+		_sonuc_bekle += delta
+		if _sonuc_bekle > 1.6 and durum == "oyun":
+			_sonuc()
+
+func _ortam_sesi(delta: float) -> void:
+	_inilti -= delta
+	_fark_ses -= delta
+	if _inilti <= 0.0 and dunya.zombiler.size() > 0:
+		_inilti = randf_range(1.5, 3.5)
+		var z = dunya.zombiler[randi() % dunya.zombiler.size()]
+		ses.cal("inilti", -10.0, randf_range(0.8, 1.2), z.p)
+
+func _olaylar() -> void:
+	for e in dunya.olaylar:
+		sahne.olay(e)
+		arayuz.olay(e)
+		var p = e.get("p")
+		match e["t"]:
+			"ates":
+				ses.cal(["", "tabanca", "pompali", "tufek"][e["s"]], -2.0, randf_range(0.95, 1.05), p)
+			"vur":
+				ses.cal("levye", -4.0, randf_range(0.9, 1.1), p)
+			"isabet":
+				ses.cal("isabet", -6.0, randf_range(0.85, 1.15), p)
+			"zombi_oldu":
+				ses.cal("oldu", -4.0, randf_range(0.8, 1.1), p)
+			"bos":
+				ses.cal("bos", -6.0)
+			"doldur":
+				ses.cal("doldur", -8.0)
+			"silah", "doldu":
+				ses.cal("silah", -12.0)
+			"aldi", "arandi":
+				ses.cal("aldi", -8.0)
+			"barikat":
+				ses.cal("barikat", -2.0)
+			"barikat_vur":
+				ses.cal("barikat", -10.0, 0.8, p)
+			"barikat_kirildi":
+				ses.cal("kirildi", -2.0, 1.0, p)
+			"hasar":
+				ses.cal("hasar", -2.0, randf_range(0.9, 1.1))
+			"fark":
+				if _fark_ses <= 0.0:
+					_fark_ses = 0.6
+					ses.cal("hirilti", -6.0, randf_range(0.85, 1.2), p)
+			"suru_uyari":
+				ses.cal("suru", -4.0)
+			"final":
+				ses.cal("telsiz", -4.0)
+				ses.cal("suru", -2.0, 0.8)
+			"sargi":
+				ses.cal("sargi", -8.0)
+			"bitti":
+				ses.cal("kurtuldu" if e["sonuc"] == "kurtuldu" else "oldu_son", -2.0)
+	dunya.olaylar.clear()

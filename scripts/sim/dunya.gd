@@ -1,0 +1,879 @@
+extends RefCounted
+## Oyunun bütün durumu ve kuralları. Görüntüden ve girdiden bağımsız: her kare oyuncu komutlarıyla ilerletilir,
+## görüntü ve ses 'olaylar' listesini okur. (İleride çevrimiçi: ev sahibi bu nesneyi koşturur, komutları toplar.)
+
+const S = preload("res://scripts/sim/sabit.gd")
+const Harita = preload("res://scripts/sim/harita.gd")
+const Komut = preload("res://scripts/sim/komut.gd")
+
+class Oyuncu:
+	var no := 1
+	var p := Vector2.ZERO
+	var v := Vector2.ZERO
+	var yon := Vector2.RIGHT
+	var can := 100.0
+	var can_max := 100.0
+	var dayan := 3.0
+	var silahlar := [true, true, false, false]
+	var silah := 1
+	var sarjor := [0, 12, 0, 0]
+	var yedek := {"tabanca": 18, "fisek": 0, "tufek": 0}
+	var bekleme := 0.0
+	var doldurma := 0.0           # kalan doldurma süresi
+	var sargi_n := 1
+	var parca := 0
+	var tahta := 0
+	var sargi_sure := 0.0
+	var etk_hedef := ""
+	var etk_sure := 0.0
+	var dustu := false
+	var kanama := 0.0
+	var olu := false
+	var bindi := false
+	var bloom := 0.0
+	var gelis := {}
+	var adim_ses := 0.0
+	var oldurme := 0
+	var ates := 0
+	var isabet := 0
+	var mesafe := 0.0
+	var hasar_yedi := 0.0
+	var son_hasar := 99.0
+
+	func ayakta() -> bool:
+		return not dustu and not olu and not bindi
+
+class Zombi:
+	var id := 0
+	var p := Vector2.ZERO
+	var tur := 0
+	var can := 5.0
+	var r := 12.0
+	var durum := 0                # 0 dolaşma, 1 ses peşinde, 2 kovalama
+	var hedef := Vector2.ZERO
+	var bekleme := 0.0
+	var gez := Vector2.ZERO
+	var gez_sure := 0.0
+	var itme := Vector2.ZERO
+	var parlama := 0.0
+	var algi := 0.0
+	var kayip := 0.0
+	var hiz_carpan := 1.0
+	var adim := 0.0
+
+var harita: Harita
+var tohum := 0
+var oyuncular: Array = []
+var zombiler: Array = []
+var yerler: Array = []
+var kaplar: Array = []
+var barikatlar := {}             # hücre indisi -> can
+var olaylar: Array = []
+var akis := PackedInt32Array()
+var faz := "yol"                 # yol, final, inis, bitti
+var sonuc := ""                  # kurtuldu, oldu
+var zaman := 0.0
+var final_sure := 0.0
+var binis := 0.0
+var suru_sayac := 120.0
+var suru_uyari_verildi := false
+var suru_yon := Vector2.RIGHT
+var suru_sayisi := 0
+var pil := 0                     # ekip ortak: bulunan telsiz pilleri
+var tezgah_acik := -1            # tezgâh menüsü açık olan oyuncu
+var _akis_sayac := 0.0
+var _nufus_sayac := 10.0
+var _final_dalga := 0.0
+var _rng := RandomNumberGenerator.new()
+var _zid := 0
+var _izgara := {}
+
+func _init(t: int, kisi: int = 1) -> void:
+	tohum = t
+	_rng.seed = t * 7919 + 13
+	harita = Harita.new(t)
+	for i in kisi:
+		var o := Oyuncu.new()
+		o.no = i + 1
+		o.p = harita.baslangic + Vector2(i * 28.0, 0)
+		oyuncular.append(o)
+	for z in harita.zombiler:
+		_zombi_ekle(z["p"], z["tur"], 0)
+	for y in harita.yerler:
+		yerler.append(y.duplicate())
+	for k in harita.kaplar:
+		kaplar.append({"p": k["p"], "esya": k["esya"].duplicate(true), "acik": k["acik"]})
+	suru_sayac = _rng.randf_range(S.SURU_ARALIK[0], S.SURU_ARALIK[1])
+	akis.resize(S.W * S.H)
+	_akis_hesapla()
+
+# ------------------------------------------------------------------ yardımcılar
+
+func hucre(p: Vector2) -> Vector2i:
+	return Vector2i(int(floor(p.x / S.T)), int(floor(p.y / S.T)))
+
+func kati_hucre(x: int, y: int) -> bool:
+	var tt := harita.t(x, y)
+	if S.kati(tt):
+		return true
+	return tt == S.KAPI and barikatlar.has(y * S.W + x)
+
+func kati_nokta(p: Vector2) -> bool:
+	var c := hucre(p)
+	return kati_hucre(c.x, c.y)
+
+func gorus(a: Vector2, b: Vector2) -> bool:
+	var d := b - a
+	var n := int(d.length() / 10.0)
+	for i in range(1, n):
+		if kati_nokta(a + d * (float(i) / n)):
+			return false
+	return true
+
+func _coz(p: Vector2, r: float) -> Vector2:
+	for it in 2:
+		var x0 := int(floor((p.x - r) / S.T))
+		var x1 := int(floor((p.x + r) / S.T))
+		var y0 := int(floor((p.y - r) / S.T))
+		var y1 := int(floor((p.y + r) / S.T))
+		for yy in range(y0, y1 + 1):
+			for xx in range(x0, x1 + 1):
+				if not kati_hucre(xx, yy):
+					continue
+				var en := Vector2(clampf(p.x, xx * S.T, (xx + 1) * S.T), clampf(p.y, yy * S.T, (yy + 1) * S.T))
+				var d := p - en
+				var l := d.length()
+				if l < r:
+					if l > 0.001:
+						p += d / l * (r - l)
+					else:
+						p.y -= r
+	return p
+
+func ayakta_oyuncular() -> Array:
+	var a := []
+	for o: Oyuncu in oyuncular:
+		if o.ayakta():
+			a.append(o)
+	return a
+
+func merkez() -> Vector2:
+	var m := Vector2.ZERO
+	var n := 0
+	for o: Oyuncu in oyuncular:
+		if not o.olu and not o.bindi:
+			m += o.p
+			n += 1
+	if n > 0:
+		return m / n
+	# herkes öldüyse kamera ve sonuç ekranı son yerde kalsın (helikoptere binenler pistte)
+	for o: Oyuncu in oyuncular:
+		m += harita.tahliye if o.bindi else o.p
+	return m / oyuncular.size()
+
+func sarjor_boy(o: Oyuncu, i: int) -> int:
+	var b: int = S.SILAHLAR[i]["sarjor"]
+	return int(ceil(b * 1.5)) if o.gelis.has("sarjor") else b
+
+func _olay(d: Dictionary) -> void:
+	olaylar.append(d)
+
+func _zombi_ekle(p: Vector2, tur: int, durum: int) -> Zombi:
+	var z := Zombi.new()
+	_zid += 1
+	z.id = _zid
+	z.p = p
+	z.tur = tur
+	z.can = S.ZOMBILER[tur]["can"]
+	z.r = S.ZOMBILER[tur]["r"]
+	z.durum = durum
+	z.hiz_carpan = _rng.randf_range(0.85, 1.15)
+	z.algi = _rng.randf() * 0.25
+	z.gez = Vector2.from_angle(_rng.randf() * TAU)
+	zombiler.append(z)
+	return z
+
+# ------------------------------------------------------------------ ana adım
+
+func adim(dt: float, komutlar: Array) -> void:
+	if faz == "bitti":
+		return
+	zaman += dt
+	for i in oyuncular.size():
+		var k: Komut = komutlar[i] if i < komutlar.size() and komutlar[i] != null else Komut.new()
+		_oyuncu_adim(oyuncular[i], k, dt)
+	_akis_sayac -= dt
+	if _akis_sayac <= 0.0:
+		_akis_sayac = 0.3
+		_akis_hesapla()
+	_izgara_kur()
+	for z: Zombi in zombiler.duplicate():
+		_zombi_adim(z, dt)
+	_esya_topla()
+	_suru(dt)
+	_nufus(dt)
+	_faz_adim(dt)
+
+# ------------------------------------------------------------------ oyuncu
+
+func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
+	o.son_hasar += dt
+	if o.olu or o.bindi:
+		return
+	if o.dustu:
+		o.kanama -= dt
+		o.v = Vector2.ZERO
+		if o.kanama <= 0.0:
+			o.olu = true
+			o.dustu = false
+			_olay({"t": "olu", "o": o.no, "p": o.p})
+		return
+	o.bekleme = maxf(o.bekleme - dt, 0.0)
+	o.bloom = maxf(o.bloom - dt * 0.9, 0.0)
+	if k.nisan.length() > 0.1:
+		o.yon = k.nisan.normalized()
+	# silah seçimi
+	if k.silah >= 0 and k.silah < 4 and o.silahlar[k.silah] and k.silah != o.silah:
+		_silah_sec(o, k.silah)
+	elif k.silah_kay != 0:
+		var s := o.silah
+		for i in 4:
+			s = posmod(s + k.silah_kay, 4)
+			if o.silahlar[s]:
+				break
+		if s != o.silah:
+			_silah_sec(o, s)
+	# hareket
+	var h := k.hareket.limit_length(1.0)
+	var hiz := S.OYUNCU_HIZ
+	var dayan_max := S.DAYANIKLILIK * (1.5 if o.gelis.has("sessiz") else 1.0)
+	var kosuyor := k.kos and h.length() > 0.2 and o.dayan > 0.0 and o.sargi_sure <= 0.0
+	if kosuyor:
+		hiz = S.KOSU_HIZ
+		o.dayan = maxf(o.dayan - dt, 0.0)
+		o.adim_ses -= dt
+		if o.adim_ses <= 0.0 and not o.gelis.has("sessiz"):
+			o.adim_ses = 0.45
+			_gurultu(o.p, 150.0)
+	else:
+		o.dayan = minf(o.dayan + dt * (0.55 if h.length() > 0.2 else 0.9), dayan_max)
+	if o.sargi_sure > 0.0:
+		hiz *= 0.5
+	o.v = o.v.lerp(h * hiz, minf(dt * 14.0, 1.0))
+	var once := o.p
+	o.p = _coz(o.p + o.v * dt, S.OYUNCU_R)
+	o.mesafe += once.distance_to(o.p)
+	# oyuncular birbirinin içinden geçmesin
+	for b: Oyuncu in oyuncular:
+		if b != o and b.ayakta():
+			var d: Vector2 = o.p - b.p
+			if d.length() < S.OYUNCU_R * 2.0 and d.length() > 0.01:
+				o.p = _coz(o.p + d.normalized() * (S.OYUNCU_R * 2.0 - d.length()) * 0.5, S.OYUNCU_R)
+	# sargı
+	if o.sargi_sure > 0.0:
+		o.sargi_sure -= dt
+		if o.sargi_sure <= 0.0:
+			o.can = minf(o.can + S.SARGI_CAN, o.can_max)
+			_olay({"t": "sargi_bitti", "o": o.no, "p": o.p})
+	elif k.sargi and o.sargi_n > 0 and o.can < o.can_max:
+		o.sargi_n -= 1
+		o.sargi_sure = S.SARGI_SURE
+		_olay({"t": "sargi", "o": o.no, "p": o.p})
+	# doldurma
+	var sil: Dictionary = S.SILAHLAR[o.silah]
+	if o.doldurma > 0.0:
+		o.doldurma -= dt
+		if o.doldurma <= 0.0:
+			_doldurma_bitti(o)
+	elif k.doldur:
+		_doldur_basla(o)
+	# ateş
+	var istek := k.ates if sil["otomatik"] else k.ates_bas
+	if istek and o.sargi_sure <= 0.0:
+		if S.TEK_TEK_DOLDUR[o.silah] and o.doldurma > 0.0 and o.sarjor[o.silah] > 0:
+			o.doldurma = 0.0
+		if o.bekleme <= 0.0 and o.doldurma <= 0.0:
+			if o.silah == 0:
+				_vur(o)
+			elif o.sarjor[o.silah] > 0:
+				_ates(o)
+			else:
+				o.bekleme = 0.25
+				_olay({"t": "bos", "o": o.no, "p": o.p})
+				_doldur_basla(o)
+	# etkileşim
+	_etkilesim(o, k, dt)
+
+func _silah_sec(o: Oyuncu, s: int) -> void:
+	o.silah = s
+	o.doldurma = 0.0
+	o.bekleme = maxf(o.bekleme, 0.25)
+	_olay({"t": "silah", "o": o.no, "s": s, "p": o.p})
+
+func _doldur_basla(o: Oyuncu) -> void:
+	if o.silah == 0:
+		return
+	var sil: Dictionary = S.SILAHLAR[o.silah]
+	if o.sarjor[o.silah] >= sarjor_boy(o, o.silah) or o.yedek[sil["mermi"]] <= 0:
+		return
+	o.doldurma = sil["doldurma"] * (0.65 if o.gelis.has("doldurma") else 1.0)
+	_olay({"t": "doldur", "o": o.no, "s": o.silah, "p": o.p})
+
+func _doldurma_bitti(o: Oyuncu) -> void:
+	var sil: Dictionary = S.SILAHLAR[o.silah]
+	var m: String = sil["mermi"]
+	var eksik: int = sarjor_boy(o, o.silah) - int(o.sarjor[o.silah])
+	var al: int = mini(1 if S.TEK_TEK_DOLDUR[o.silah] else eksik, int(o.yedek[m]))
+	o.sarjor[o.silah] += al
+	o.yedek[m] -= al
+	_olay({"t": "doldu", "o": o.no, "s": o.silah, "p": o.p})
+	if S.TEK_TEK_DOLDUR[o.silah]:
+		_doldur_basla(o)
+
+func _ates(o: Oyuncu) -> void:
+	var sil: Dictionary = S.SILAHLAR[o.silah]
+	o.sarjor[o.silah] -= 1
+	o.bekleme = sil["bekleme"]
+	o.ates += 1
+	var agiz := o.p + o.yon * 18.0
+	var izler := []
+	var vurdu := false
+	for i in int(sil["sacma"]):
+		var sap: float = (sil["dagilim"] + o.bloom) * _rng.randf_range(-1.0, 1.0)
+		if sil["sacma"] > 1:
+			sap = sil["dagilim"] * (float(i) / (sil["sacma"] - 1) * 2.0 - 1.0) + _rng.randf_range(-0.04, 0.04)
+		var y := o.yon.rotated(sap)
+		var r := _isin(agiz, y, sil["menzil"])
+		izler.append(r["son"])
+		if r["z"] != null:
+			vurdu = true
+			_zombi_vur(r["z"], sil["hasar"], y * sil["itme"], o)
+	if vurdu:
+		o.isabet += 1
+	o.bloom = minf(o.bloom + sil["tepme"], 0.22)
+	_gurultu(o.p, sil["gurultu"])
+	_olay({"t": "ates", "o": o.no, "s": o.silah, "p": agiz, "yon": o.yon, "izler": izler})
+
+func _vur(o: Oyuncu) -> void:
+	var sil: Dictionary = S.SILAHLAR[0]
+	o.bekleme = sil["bekleme"]
+	var vurdu := false
+	for z: Zombi in zombiler.duplicate():
+		var d: Vector2 = z.p - o.p
+		if d.length() > sil["menzil"] + z.r:
+			continue
+		if absf(o.yon.angle_to(d)) > sil["aci"] * 0.5 and d.length() > z.r + S.OYUNCU_R:
+			continue
+		vurdu = true
+		_zombi_vur(z, sil["hasar"], d.normalized() * sil["itme"], o)
+	_gurultu(o.p, sil["gurultu"])
+	_olay({"t": "vur", "o": o.no, "p": o.p, "yon": o.yon, "isabet": vurdu})
+
+## Işın: duvara ya da ilk zombiye kadar. Dönen {son: Vector2, z: Zombi|null}
+func _isin(a: Vector2, y: Vector2, menzil: float) -> Dictionary:
+	var duvar := menzil
+	var n := int(menzil / 8.0)
+	for i in range(1, n + 1):
+		var q := a + y * (i * 8.0)
+		var c := hucre(q)
+		var tt := harita.t(c.x, c.y)
+		if tt == S.DUVAR or tt == S.AGAC or (tt == S.KAPI and barikatlar.has(c.y * S.W + c.x)):
+			duvar = i * 8.0 - 4.0
+			break
+	var en: Zombi = null
+	var en_t := duvar
+	for z: Zombi in zombiler:
+		var d: Vector2 = z.p - a
+		var tt2 := d.dot(y)
+		if tt2 < 0.0 or tt2 > en_t:
+			continue
+		var dik := absf(d.cross(y))
+		if dik < z.r + 2.0:
+			en = z
+			en_t = tt2
+	return {"son": a + y * en_t, "z": en}
+
+func _zombi_vur(z: Zombi, hasar: float, itme: Vector2, o: Oyuncu) -> void:
+	z.can -= hasar
+	z.itme += itme * S.ZOMBILER[z.tur]["itme_dir"]
+	z.parlama = 0.12
+	if z.durum != 2:
+		z.durum = 2
+	_olay({"t": "isabet", "p": z.p, "yon": itme.normalized(), "tur": z.tur})
+	if z.can <= 0.0:
+		zombiler.erase(z)
+		if o != null:
+			o.oldurme += 1
+		_olay({"t": "zombi_oldu", "p": z.p, "yon": itme.normalized(), "tur": z.tur})
+
+func _gurultu(p: Vector2, r: float) -> void:
+	if r <= 0.0:
+		return
+	_olay({"t": "gurultu", "p": p, "r": r})
+	for z: Zombi in zombiler:
+		if z.durum != 2 and z.p.distance_to(p) < r:
+			z.durum = 1
+			z.hedef = p + Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-40, 40))
+
+func hasar_al(o: Oyuncu, h: float, kaynak: Vector2) -> void:
+	if not o.ayakta():
+		return
+	o.can -= h
+	o.hasar_yedi += h
+	o.son_hasar = 0.0
+	o.etk_sure = 0.0
+	o.sargi_sure = 0.0 if o.sargi_sure > 0.0 else o.sargi_sure
+	o.v += (o.p - kaynak).normalized() * 120.0
+	_olay({"t": "hasar", "o": o.no, "p": o.p, "h": h})
+	if o.can <= 0.0:
+		o.can = 0.0
+		var baska := false
+		for b: Oyuncu in oyuncular:
+			if b != o and b.ayakta():
+				baska = true
+		if baska:
+			o.dustu = true
+			o.kanama = S.DUSME_SURE
+			_olay({"t": "dustu", "o": o.no, "p": o.p})
+		else:
+			o.olu = true
+			_olay({"t": "olu", "o": o.no, "p": o.p})
+
+# ------------------------------------------------------------------ etkileşim
+
+## Oyuncunun yakınındaki etkileşim hedefi: {tur, ad, sure, ...} ya da boş sözlük.
+func etkilesim_hedefi(o: Oyuncu) -> Dictionary:
+	for b: Oyuncu in oyuncular:
+		if b != o and b.dustu and b.p.distance_to(o.p) < S.ETKILESIM_MESAFE:
+			return {"tur": "kaldir", "anahtar": "k%d" % b.no, "sure": S.KALDIRMA_SURE, "hedef": b, "p": b.p}
+	if faz == "yol" and o.p.distance_to(harita.telsiz) < 56.0:
+		if pil < S.PIL_GEREK:
+			return {"tur": "telsiz_eksik", "anahtar": "telsiz", "sure": 1e9, "p": harita.telsiz}
+		return {"tur": "telsiz", "anahtar": "telsiz", "sure": 1.0, "p": harita.telsiz}
+	for bi in harita.binalar.size():
+		var b: Dictionary = harita.binalar[bi]
+		if b["guvenli"] and b["tezgah"] != Vector2i(-1, -1):
+			var tp := harita.merkez(b["tezgah"])
+			if tp.distance_to(o.p) < S.ETKILESIM_MESAFE:
+				return {"tur": "tezgah", "anahtar": "tz%d" % bi, "sure": 0.0, "p": tp}
+	var en := {}
+	var en_d := S.ETKILESIM_MESAFE
+	for i in kaplar.size():
+		var k: Dictionary = kaplar[i]
+		if k["acik"]:
+			continue
+		var kp := harita.merkez(k["p"])
+		var d := kp.distance_to(o.p)
+		if d < en_d:
+			en_d = d
+			en = {"tur": "ara", "anahtar": "a%d" % i, "sure": S.ARAMA_SURE, "i": i, "p": kp}
+	if not en.is_empty():
+		return en
+	if o.tahta > 0:
+		var c := hucre(o.p)
+		for yy in range(c.y - 2, c.y + 3):
+			for xx in range(c.x - 2, c.x + 3):
+				if harita.t(xx, yy) != S.KAPI or barikatlar.has(yy * S.W + xx):
+					continue
+				var kp2 := harita.merkez(Vector2i(xx, yy))
+				var d2 := kp2.distance_to(o.p)
+				if d2 < en_d and d2 > S.T * 0.5 + S.OYUNCU_R - 4.0:
+					en_d = d2
+					en = {"tur": "barikat", "anahtar": "b%d" % (yy * S.W + xx), "sure": S.BARIKAT_SURE, "c": Vector2i(xx, yy), "p": kp2}
+	return en
+
+func _etkilesim(o: Oyuncu, k: Komut, dt: float) -> void:
+	if not k.etkilesim:
+		o.etk_sure = 0.0
+		o.etk_hedef = ""
+		return
+	var h := etkilesim_hedefi(o)
+	if h.is_empty():
+		o.etk_sure = 0.0
+		o.etk_hedef = ""
+		return
+	if h["anahtar"] != o.etk_hedef:
+		o.etk_hedef = h["anahtar"]
+		o.etk_sure = 0.0
+	if h["tur"] == "tezgah":
+		if k.etkilesim_bas:
+			tezgah_acik = o.no
+			_olay({"t": "tezgah", "o": o.no})
+		return
+	o.etk_sure += dt
+	if o.etk_sure < h["sure"]:
+		return
+	o.etk_sure = 0.0
+	o.etk_hedef = ""
+	match h["tur"]:
+		"kaldir":
+			var b: Oyuncu = h["hedef"]
+			b.dustu = false
+			b.can = S.KALDIRMA_CAN
+			_olay({"t": "kalkti", "o": b.no, "p": b.p})
+		"telsiz":
+			faz = "final"
+			final_sure = S.FINAL_SURE
+			_final_dalga = 3.0
+			_gurultu(harita.telsiz, 1400.0)
+			_olay({"t": "final", "p": harita.telsiz})
+		"ara":
+			var kap: Dictionary = kaplar[h["i"]]
+			kap["acik"] = true
+			var kp: Vector2 = h["p"]
+			var es: Array = kap["esya"]
+			for j in es.size():
+				var y := kp + (o.p - kp).normalized() * 18.0 + Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-10, 10))
+				yerler.append({"p": y, "tur": es[j]["tur"], "n": es[j]["n"]})
+			_olay({"t": "arandi", "p": kp, "bos": es.is_empty()})
+		"barikat":
+			var c: Vector2i = h["c"]
+			o.tahta -= 1
+			barikatlar[c.y * S.W + c.x] = S.BARIKAT_CAN
+			_akis_hesapla()
+			_olay({"t": "barikat", "p": h["p"]})
+
+func gelistir(no: int, id: String) -> bool:
+	var o: Oyuncu = oyuncular[no - 1]
+	if o.gelis.has(id) or o.parca < S.GELISTIRME_FIYAT:
+		return false
+	o.parca -= S.GELISTIRME_FIYAT
+	o.gelis[id] = true
+	if id == "can":
+		o.can_max += 25.0
+		o.can = o.can_max
+	_olay({"t": "gelisti", "o": no, "id": id})
+	return true
+
+# ------------------------------------------------------------------ eşya
+
+const SINIR := {"tabanca": 72, "fisek": 36, "tufek": 120}
+
+func _esya_topla() -> void:
+	var i := 0
+	while i < yerler.size():
+		var y: Dictionary = yerler[i]
+		var alan: Oyuncu = null
+		for o: Oyuncu in oyuncular:
+			if o.ayakta() and o.p.distance_to(y["p"]) < 24.0 and _alabilir(o, y):
+				alan = o
+				break
+		if alan == null:
+			i += 1
+			continue
+		_al(alan, y)
+		yerler.remove_at(i)
+
+func _alabilir(o: Oyuncu, y: Dictionary) -> bool:
+	match y["tur"]:
+		"tabanca", "fisek", "tufek":
+			return o.yedek[y["tur"]] < SINIR[y["tur"]]
+		"sargi":
+			return o.sargi_n < 5
+		"tahta":
+			return o.tahta < 6
+		"silah":
+			return not o.silahlar[y["n"]] or o.yedek[S.SILAHLAR[y["n"]]["mermi"]] < SINIR[S.SILAHLAR[y["n"]]["mermi"]]
+	return true
+
+func _al(o: Oyuncu, y: Dictionary) -> void:
+	var n: int = y["n"]
+	match y["tur"]:
+		"tabanca", "fisek", "tufek":
+			o.yedek[y["tur"]] = mini(o.yedek[y["tur"]] + n, SINIR[y["tur"]])
+		"sargi":
+			o.sargi_n += n
+		"parca":
+			o.parca += n
+		"pil":
+			pil += n
+		"tahta":
+			o.tahta = mini(o.tahta + n, 6)
+		"silah":
+			if o.silahlar[n]:
+				var m: String = S.SILAHLAR[n]["mermi"]
+				o.yedek[m] = mini(o.yedek[m] + S.SILAHLAR[n]["sarjor"], SINIR[m])
+			else:
+				o.silahlar[n] = true
+				o.sarjor[n] = sarjor_boy(o, n)
+				_silah_sec(o, n)
+	_olay({"t": "aldi", "o": o.no, "tur": y["tur"], "n": n, "p": y["p"]})
+
+# ------------------------------------------------------------------ zombiler
+
+func _izgara_kur() -> void:
+	_izgara.clear()
+	for z: Zombi in zombiler:
+		var k := Vector2i(int(z.p.x / 48.0), int(z.p.y / 48.0))
+		if _izgara.has(k):
+			_izgara[k].append(z)
+		else:
+			_izgara[k] = [z]
+
+func _akis_hesapla() -> void:
+	akis.fill(-1)
+	var kuyruk := PackedInt32Array()
+	for o: Oyuncu in oyuncular:
+		if o.olu or o.bindi:
+			continue
+		var c := hucre(o.p)
+		if c.x < 0 or c.y < 0 or c.x >= S.W or c.y >= S.H:
+			continue
+		var i := c.y * S.W + c.x
+		if akis[i] != 0:
+			akis[i] = 0
+			kuyruk.append(i)
+	var bas := 0
+	while bas < kuyruk.size():
+		var i := kuyruk[bas]
+		bas += 1
+		var d := akis[i]
+		if d >= 46:
+			continue
+		var x := i % S.W
+		var y := i / S.W
+		for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx: int = x + n.x
+			var ny: int = y + n.y
+			if nx < 0 or ny < 0 or nx >= S.W or ny >= S.H:
+				continue
+			var j := ny * S.W + nx
+			if akis[j] != -1 or S.kati(harita.tiles[j]):
+				continue
+			akis[j] = d + 1
+			kuyruk.append(j)
+
+func _akis_yon(z: Zombi) -> Vector2:
+	var c := hucre(z.p)
+	if c.x < 0 or c.y < 0 or c.x >= S.W or c.y >= S.H:
+		return Vector2.ZERO
+	var d0 := akis[c.y * S.W + c.x]
+	if d0 <= 0:
+		return Vector2.ZERO
+	var en := d0
+	var hedef := Vector2i(-1, -1)
+	for n in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var nx: int = c.x + n.x
+		var ny: int = c.y + n.y
+		if nx < 0 or ny < 0 or nx >= S.W or ny >= S.H:
+			continue
+		var dn := akis[ny * S.W + nx]
+		if dn < 0 or dn >= en:
+			continue
+		if n.x != 0 and n.y != 0 and (S.kati(harita.t(c.x + n.x, c.y)) or S.kati(harita.t(c.x, c.y + n.y))):
+			continue
+		en = dn
+		hedef = Vector2i(nx, ny)
+	if hedef.x < 0:
+		return Vector2.ZERO
+	return (harita.merkez(hedef) - z.p).normalized()
+
+func _en_yakin_oyuncu(p: Vector2) -> Oyuncu:
+	var en: Oyuncu = null
+	var ed := INF
+	for o: Oyuncu in oyuncular:
+		if not o.ayakta():
+			continue
+		var d := o.p.distance_squared_to(p)
+		if d < ed:
+			ed = d
+			en = o
+	return en
+
+func _zombi_adim(z: Zombi, dt: float) -> void:
+	var bil: Dictionary = S.ZOMBILER[z.tur]
+	z.bekleme = maxf(z.bekleme - dt, 0.0)
+	z.parlama = maxf(z.parlama - dt, 0.0)
+	var o := _en_yakin_oyuncu(z.p)
+	# algı (seyrek)
+	z.algi -= dt
+	if z.algi <= 0.0:
+		z.algi = 0.25
+		if o != null:
+			var d := o.p.distance_to(z.p)
+			if d < S.KOKU or (d < S.GORUS and gorus(z.p, o.p)):
+				if z.durum != 2:
+					_olay({"t": "fark", "p": z.p, "tur": z.tur})
+				z.durum = 2
+				z.kayip = 0.0
+			elif z.durum == 2:
+				z.kayip += 0.25
+				if z.kayip > 6.0 or d > 1100.0:
+					z.durum = 1
+					z.hedef = o.p
+		elif z.durum == 2:
+			z.durum = 0
+	var yon := Vector2.ZERO
+	var hiz: float = bil["hiz"] * z.hiz_carpan
+	if z.durum == 2 and o != null:
+		var d := o.p - z.p
+		if d.length() < S.T * 3.0 and gorus(z.p, o.p):
+			yon = d.normalized()
+		else:
+			yon = _akis_yon(z)
+			if yon == Vector2.ZERO:
+				yon = d.normalized()
+		# saldırı
+		var menzil: float = z.r + S.OYUNCU_R + S.VURUS_MENZIL
+		if d.length() < menzil and z.bekleme <= 0.0:
+			z.bekleme = bil["bekleme"]
+			hasar_al(o, bil["hasar"], z.p)
+	elif z.durum == 1:
+		var d2 := z.hedef - z.p
+		if d2.length() < 24.0:
+			z.durum = 0
+		else:
+			yon = d2.normalized()
+		hiz *= 0.9 if z.tur != 1 else 0.6
+	else:
+		z.gez_sure -= dt
+		if z.gez_sure <= 0.0:
+			z.gez_sure = _rng.randf_range(1.5, 4.0)
+			z.gez = Vector2.from_angle(_rng.randf() * TAU) if _rng.randf() < 0.7 else Vector2.ZERO
+		yon = z.gez
+		hiz *= 0.3
+	# barikat önünde: kır
+	if yon != Vector2.ZERO:
+		var on := z.p + yon * (z.r + 10.0)
+		var c := hucre(on)
+		var bi := c.y * S.W + c.x
+		if barikatlar.has(bi):
+			if z.bekleme <= 0.0:
+				z.bekleme = bil["bekleme"]
+				barikatlar[bi] -= bil["barikat"]
+				_olay({"t": "barikat_vur", "p": harita.merkez(c)})
+				if barikatlar[bi] <= 0.0:
+					barikatlar.erase(bi)
+					_olay({"t": "barikat_kirildi", "p": harita.merkez(c)})
+	# ayrışma
+	var ayr := Vector2.ZERO
+	var k := Vector2i(int(z.p.x / 48.0), int(z.p.y / 48.0))
+	for yy in range(k.y - 1, k.y + 2):
+		for xx in range(k.x - 1, k.x + 2):
+			var liste = _izgara.get(Vector2i(xx, yy))
+			if liste == null:
+				continue
+			for b: Zombi in liste:
+				if b == z:
+					continue
+				var dd: Vector2 = z.p - b.p
+				var l := dd.length()
+				var en: float = z.r + b.r
+				if l < en and l > 0.01:
+					ayr += dd / l * (en - l)
+	z.itme = z.itme.lerp(Vector2.ZERO, minf(dt * 7.0, 1.0))
+	var adim_v := yon * hiz + z.itme + ayr * 6.0
+	z.p = _coz(z.p + adim_v * dt, z.r)
+	z.adim += adim_v.length() * dt
+	if z.p.x < 0 or z.p.y < 0 or z.p.x > S.W * S.T or z.p.y > S.H * S.T:
+		zombiler.erase(z)
+
+# ------------------------------------------------------------------ sürü, nüfus, fazlar
+
+func _bos_nokta(etraf: Vector2, yon: Vector2, uzak: float) -> Vector2:
+	for deneme in 30:
+		var a := yon.angle() + _rng.randf_range(-0.6, 0.6)
+		var p := etraf + Vector2.from_angle(a) * (uzak + _rng.randf_range(-3, 3) * S.T)
+		var c := hucre(p)
+		if c.x < 1 or c.y < 1 or c.x >= S.W - 1 or c.y >= S.H - 1:
+			continue
+		if kati_hucre(c.x, c.y) or akis[c.y * S.W + c.x] < 0:
+			continue
+		return harita.merkez(c)
+	return Vector2(-1, -1)
+
+func _suru(dt: float) -> void:
+	if faz != "yol":
+		return
+	suru_sayac -= dt
+	if not suru_uyari_verildi and suru_sayac <= S.SURU_UYARI:
+		suru_uyari_verildi = true
+		# merkezden haritanın açık tarafına doğru bir yön
+		var m := merkez()
+		var hedef := Vector2(S.W * S.T * 0.5, S.H * S.T * 0.5)
+		suru_yon = (hedef - m).normalized().rotated(_rng.randf_range(-1.2, 1.2))
+		if suru_yon == Vector2.ZERO:
+			suru_yon = Vector2.RIGHT
+		_olay({"t": "suru_uyari", "yon": suru_yon})
+	if suru_sayac <= 0.0:
+		suru_sayisi += 1
+		var z := harita.bolge(merkez())
+		var adet := 6 + int(z * 7.0) + suru_sayisi
+		_suru_dogur(merkez(), suru_yon, adet, 0.15 + z * 0.25)
+		suru_sayac = _rng.randf_range(S.SURU_ARALIK[0], S.SURU_ARALIK[1])
+		suru_uyari_verildi = false
+
+func _suru_dogur(etraf: Vector2, yon: Vector2, adet: int, kosucu: float) -> void:
+	var n := 0
+	for i in adet:
+		if zombiler.size() >= 110:
+			break
+		var p := _bos_nokta(etraf, yon, 22.0 * S.T)
+		if p.x < 0:
+			continue
+		var tur := 1 if _rng.randf() < kosucu else 0
+		if i == 0 and harita.bolge(etraf) > 0.45:
+			tur = 2
+		var zz := _zombi_ekle(p, tur, 1)
+		zz.hedef = etraf
+		n += 1
+	_olay({"t": "suru", "yon": yon, "adet": n})
+
+func _nufus(dt: float) -> void:
+	_nufus_sayac -= dt
+	if _nufus_sayac > 0.0:
+		return
+	_nufus_sayac = 20.0
+	var hedef := 30 + int(harita.bolge(merkez()) * 22.0)
+	if zombiler.size() >= hedef:
+		return
+	for i in 2:
+		var p := _bos_nokta(merkez(), Vector2.from_angle(_rng.randf() * TAU), 20.0 * S.T)
+		if p.x >= 0:
+			_zombi_ekle(p, 1 if _rng.randf() < 0.2 else 0, 0)
+
+func _faz_adim(dt: float) -> void:
+	var ayakta := ayakta_oyuncular()
+	if ayakta.is_empty():
+		var binen := false
+		for o: Oyuncu in oyuncular:
+			if o.bindi:
+				binen = true
+		if binen:
+			faz = "bitti"
+			sonuc = "kurtuldu"
+		else:
+			var dusen := false
+			for o: Oyuncu in oyuncular:
+				if o.dustu:
+					dusen = true
+			if not dusen or true:
+				faz = "bitti"
+				sonuc = "oldu"
+		_olay({"t": "bitti", "sonuc": sonuc})
+		return
+	if faz == "final":
+		final_sure -= dt
+		_final_dalga -= dt
+		if _final_dalga <= 0.0:
+			_final_dalga = S.FINAL_SURU_ARALIK
+			var yon := Vector2.from_angle(_rng.randf() * TAU)
+			_suru_dogur(harita.tahliye, yon, 7 + int((S.FINAL_SURE - final_sure) / 12.0), 0.35)
+		if final_sure <= 0.0:
+			faz = "inis"
+			_olay({"t": "inis", "p": harita.tahliye})
+	elif faz == "inis":
+		var hepsi := true
+		for o: Oyuncu in ayakta:
+			if o.p.distance_to(harita.tahliye) > S.PIST_R:
+				hepsi = false
+		if hepsi:
+			binis += dt
+			if binis >= S.BINIS_SURE:
+				for o: Oyuncu in ayakta:
+					o.bindi = true
+				faz = "bitti"
+				sonuc = "kurtuldu"
+				_olay({"t": "bitti", "sonuc": sonuc})
+		else:
+			binis = 0.0
