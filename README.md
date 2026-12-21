@@ -54,7 +54,7 @@ godot --headless --path . --script res://tests/test_cekirdek.gd
 - `scripts/oyun/`: çizim, ışık, kamera, arayüz, girdi, kodla üretilen ses
 - `scripts/ana.gd`: menü, koşu, duraklatma, tezgâh, sonuç
 - `tests/`: kural testleri ve oyuncu profili ölçümü
-- `DURUM.md`: durum, `DEGERLENDIRME.md`: değerlendirme, `REKABET.md`: rakip incelemesi
+- `DURUM.md`: durum
 
 ## Bilinen eksikler
 

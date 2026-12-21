@@ -21,7 +21,7 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 - İki kişi: P1 WASD + fare, P2 ok tuşları + sağ Ctrl/numpad ya da oyun kolu; düşen 25 sn içinde kaldırılır.
 
 ## Kış güncellemesi (19.12.2026)
-- Isı, varil/soba ateşleri, tipi, yağmacı zombi (4. pil), şafak saati; harita 124x80. Ayrıntı DEGERLENDIRME.md.
+- Isı, varil/soba ateşleri, tipi, yağmacı zombi (4. pil), şafak saati; harita 124x80.
 - README'de "üç pil" ve "75 saniye" geçiyor; artık dört pil ve şafağa göre 75-240 sn (README ana oturumun).
 
 ## Çevrimiçi için not
@@ -32,7 +32,7 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 - (19.12) Kurallar testi 50/50; Intel UHD 1280x720 57 FPS, 47 MB; profil ort. koşu 2:50-8:19, 6/24 kurtuluş.
 - Kurallar testi 38/38. Pencereli tur 1280x720: ort. 17,5 ms (57 FPS), %95 18,1 ms, 44 MB (18.12).
 - Kontrast: KUM 14,1 · BUZ 11,7 · SOLUK 7,1 · FENER 13,8 · ALARM 4,8 (hepsi ≥4,5:1). 960x540 ekranı okunur.
-- Profil (8 profil, bot): son dengede 3/8 kurtuluş, koşu 2:17-5:27, en uzun boş aralık 81 sn. Ayrıntı DEGERLENDIRME.md.
+- Profil (8 profil, bot): son dengede 3/8 kurtuluş, koşu 2:17-5:27, en uzun boş aralık 81 sn.
 
 ## Sürüm
 - Öneri: 0.2.0. Not: "Kış: ısı, ateşler, tipi, yağmacı zombi (4. pil), şafak saati, daha büyük şehir."
