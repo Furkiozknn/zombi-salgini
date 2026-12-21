@@ -77,6 +77,26 @@ func _ekran() -> void:
 	s.sort()
 	var p95: float = s[int(s.size() * 0.95)] if s.size() > 0 else 0.0
 	print("OTO: kare %d, ort %.1f ms (%.0f FPS), %%95 %.1f ms, en kotu %.1f ms, bellek %d MB, zombi %d, oldurme %d" % [_kareler.size(), ort * 1000.0, 1.0 / maxf(ort, 0.0001), p95 * 1000.0, en * 1000.0, int(OS.get_static_memory_usage() / 1048576), ana.dunya.zombiler.size(), ana.dunya.oyuncular[0].oldurme])
+	# kış: tipi sırasında yanan bir ateşin başı, sonra yağmacı
+	var dd = ana.dunya
+	var oo = dd.oyuncular[0]
+	oo.can = oo.can_max
+	var ai := 0
+	for i in dd.atesler.size():
+		if dd.atesler[i]["tur"] == "varil" and (dd.atesler[i]["p"] as Vector2).distance_to(oo.p) < (dd.atesler[ai]["p"] as Vector2).distance_to(oo.p):
+			ai = i
+	dd.atesler[ai]["kalan"] = 60.0
+	oo.p = dd._coz(dd.atesler[ai]["p"] + Vector2(0, 40), S.OYUNCU_R)
+	oo.isi = 22.0
+	dd.tipi_sayac = 0.05
+	await kare(150)
+	await goruntu("07_tipi_ates")
+	var yg = dd.yagmaci()
+	if yg != null:
+		dd.tipi = 0.0
+		oo.p = dd._coz(yg.p + Vector2(-150, 0), S.OYUNCU_R)
+		await kare(25)
+		await goruntu("08_yagmaci")
 	# duraklatma ve sonuç
 	ana._duraklat()
 	await kare(10)
@@ -126,9 +146,9 @@ func _baslik(boy: int, alt: bool) -> Control:
 	c.add_child(l)
 	if alt:
 		var a := Label.new()
-		a.text = "Gece şehirde kaç, savaş, tahliye pistine ulaş · 1-2 kişi aynı ekran"
+		a.text = "Kış gecesi şehirde kaç, ısın, tahliye pistine ulaş · 1-2 kişi aynı ekran"
 		a.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		a.offset_top = boy * 1.3
+		a.offset_top = boy * 1.95
 		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		a.add_theme_font_override("font", ana.yazi)

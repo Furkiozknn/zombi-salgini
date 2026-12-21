@@ -66,7 +66,7 @@ func komut(d, dt: float) -> Komut:
 		_ilerleme_t = 0.0
 	else:
 		_ilerleme_t += dt
-	if _ilerleme_t > 6.0 and hedef_tur != "pist" and hedef_tur != "kaldir":
+	if _ilerleme_t > 6.0 and not hedef_tur in ["pist", "kaldir", "isin", "yagmaci"]:
 		if hedef_tur.begins_with("kap"):
 			gecen_kaplar[int(hedef_tur.substr(3))] = true
 		elif hedef_tur == "tezgah":
@@ -133,13 +133,14 @@ func komut(d, dt: float) -> Komut:
 		match h["tur"]:
 			"ara": ist = tehdit == null or td > 140.0
 			"kaldir": ist = true
-			"telsiz": ist = true
+			"telsiz": ist = d.final_tahmini() <= ayar.get("bekle", 85.0)
 			"tezgah": ist = ayar["tezgah"] and o.parca >= S.GELISTIRME_FIYAT
+			"yak": ist = o.isi < 75.0 and not d.yanan_ates_yakin(o.p)
 			"barikat": ist = _rng.randf() < ayar["barikat"] * 0.05
 		if ist:
 			k.etkilesim = true
 			k.etkilesim_bas = not _onceki_etk
-			if h["tur"] in ["ara", "kaldir", "telsiz"]:
+			if h["tur"] in ["ara", "kaldir", "telsiz", "yak"]:
 				k.hareket = Vector2.ZERO
 	_onceki_etk = k.etkilesim
 	# takılma: yerinde sayıyorsa yan değiştir
@@ -181,6 +182,26 @@ func _hedef_sec_ic(d, o) -> void:
 		hedef = d.harita.tahliye + Vector2(0, 40)
 		hedef_tur = "pist"
 		return
+	# soğuk: yanan ateşe git, yoksa tahtayla sönük olanı yak; ısınana dek bekle
+	var esik: float = 40.0 * ayar.get("isi", 1.0)
+	if d.tipi > 0.0 or d.tipi_uyari_verildi:
+		esik = 101.0
+	if hedef_tur in ["isin", "ates"] and (o.isi < 92.0 or d.tipi > 0.0) and (d.yanan_ates_yakin(o.p) or hedef_tur == "ates"):
+		if hedef_tur == "ates" and d.yanan_ates_yakin(o.p):
+			hedef_tur = "isin"
+		return
+	if o.isi < esik:
+		var ya: Vector2 = d.en_yakin_ates(o.p, true)
+		if ya.x >= 0.0 and ya.distance_to(o.p) < 1100.0:
+			hedef = ya
+			hedef_tur = "isin"
+			return
+		if o.tahta > 0:
+			var sa: Vector2 = d.en_yakin_ates(o.p, false)
+			if sa.x >= 0.0 and sa.distance_to(o.p) < 1100.0:
+				hedef = sa
+				hedef_tur = "ates"
+				return
 	# tezgâh (parça yetiyorsa)
 	if ayar["tezgah"] and o.parca >= S.GELISTIRME_FIYAT and o.gelis.size() < 4:
 		for b in d.harita.binalar:
@@ -203,11 +224,22 @@ func _hedef_sec_ic(d, o) -> void:
 				pd = kp0.distance_to(o.p)
 				ana = kp0
 				ana_tur = "kap%d" % i
+		var yg = d.yagmaci() if d.yagma_acildi else null
+		if yg != null and yg.p.distance_to(o.p) < pd:
+			pd = yg.p.distance_to(o.p)
+			ana = yg.p
+			ana_tur = "yagmaci"
 		for y in d.yerler:
 			if y["tur"] == "pil" and (y["p"] as Vector2).distance_to(o.p) < pd:
 				pd = (y["p"] as Vector2).distance_to(o.p)
 				ana = y["p"]
 				ana_tur = "pil"
+	# piller tamam ama şafak uzak: telsizin yakınındaki ateşte bekle, yolda yağmala
+	if d.pil >= S.PIL_GEREK and d.final_tahmini() > ayar.get("bekle", 85.0):
+		var ba: Vector2 = d.en_yakin_ates(d.harita.telsiz + (o.p - d.harita.telsiz).normalized() * 500.0, false)
+		if ba.x >= 0.0:
+			ana = ba
+			ana_tur = "bekle"
 	# yağma: cephane azsa ya da isteği yüksekse yakın kap
 	var mermi := 0
 	for s in [1, 2, 3]:

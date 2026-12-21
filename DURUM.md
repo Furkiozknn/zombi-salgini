@@ -20,22 +20,27 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 - Geliştirmeler (tezgâh, 3 parça): büyük şarjör, hızlı doldurma, kalın mont, sessiz adım.
 - İki kişi: P1 WASD + fare, P2 ok tuşları + sağ Ctrl/numpad ya da oyun kolu; düşen 25 sn içinde kaldırılır.
 
+## Kış güncellemesi (19.12.2026)
+- Isı, varil/soba ateşleri, tipi, yağmacı zombi (4. pil), şafak saati; harita 124x80. Ayrıntı DEGERLENDIRME.md.
+- README'de "üç pil" ve "75 saniye" geçiyor; artık dört pil ve şafağa göre 75-240 sn (README ana oturumun).
+
 ## Çevrimiçi için not
 - `Dunya.adim(dt, komutlar)` yalnız `Komut` alır; ev sahibi dünyayı koşturur, istemciler `Komut.sozluk()` gönderir.
 - Ev sahibi her kare `olaylar` + oyuncu/zombi konumlarını yayınlar; istemci yalnız sahne/ses/arayüzü çalıştırır.
 
 ## Ölçümler (18.12.2026)
-- Kurallar testi 38/38. Pencereli tur 1280x720: ort. 17,5 ms (57 FPS), %95 18,1 ms, 44 MB (bu makine; Intel UHD'de ölçülmedi).
+- (19.12) Kurallar testi 50/50; Intel UHD 1280x720 57 FPS, 47 MB; profil ort. koşu 2:50-8:19, 6/24 kurtuluş.
+- Kurallar testi 38/38. Pencereli tur 1280x720: ort. 17,5 ms (57 FPS), %95 18,1 ms, 44 MB (18.12).
 - Kontrast: KUM 14,1 · BUZ 11,7 · SOLUK 7,1 · FENER 13,8 · ALARM 4,8 (hepsi ≥4,5:1). 960x540 ekranı okunur.
 - Profil (8 profil, bot): son dengede 3/8 kurtuluş, koşu 2:17-5:27, en uzun boş aralık 81 sn. Ayrıntı DEGERLENDIRME.md.
 
 ## Sürüm
-- Öneri: 0.1.0. README notu: "İlk sürüm: gece şehri, 3 pil + tahliye, 3 silah + levye, 3 zombi, barikat, sürüler, 1-2 kişi aynı ekran."
+- Öneri: 0.2.0. Not: "Kış: ısı, ateşler, tipi, yağmacı zombi (4. pil), şafak saati, daha büyük şehir."
 
 ## Denenmeyenler / bilinen eksikler
 - İnsan eliyle uzun oynanış yapılmadı; süre ve zorluk yalnız botla ölçüldü (bot koşuları 10-15 dk hedefinin altında).
 - Web dışa aktarımı ve tarayıcıda çalışma denenmedi (Çıkış web'de gizli, kod hazır). Oyun kolu gerçek cihazla denenmedi.
-- Intel UHD'de FPS ölçülmedi. Ses yalnız kodla üretildi; kulakla dinlenmedi.
+- Ses yalnız kodla üretildi; kulakla dinlenmedi. Yeni ateş/tipi sesleri mevcut seslerden türetildi.
 
 ## Son yedek
-zombi-salgini_20261218-232204_teslim-ad-duzeltme.zip (yayın ekranları ekran-1..4 adına çevrildi)
+zombi-salgini_20261219-040606_kis-guncellemesi.zip

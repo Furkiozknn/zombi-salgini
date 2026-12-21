@@ -15,6 +15,8 @@ var _suru_yon := Vector2.RIGHT
 var _hasar := [0.0, 0.0]
 var _zaman := 0.0
 var nisangah := Vector2(-1, -1)
+var _kar: Array = []             # ekran uzayında kar taneleri [konum, hız, boy]
+var _tipi_g := 0.0               # tipi yoğunluğu (yumuşak geçiş)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,12 +63,22 @@ func olay(e: Dictionary) -> void:
 			bildir("%d. oyuncu ayağa kalktı." % e["o"])
 		"gelisti":
 			bildir("Geliştirme alındı.")
+		"yakti":
+			bildir("Ateş yandı: yanında ısın. Ses zombileri çeker.", P.FENER)
+		"sondu":
+			if dunya.oyuncular.any(func(oo): return oo.ayakta() and oo.p.distance_to(e["p"]) < 300.0):
+				bildir("Ateş söndü.", P.SOLUK)
+		"yagma_bos":
+			bildir("Dolap boş: pili biri senden önce almış! Çantalı zombiyi bul.", P.ALARM)
+		"yagmaci_oldu":
+			bildir("Yağmacı düştü: çantası yere saçıldı.", P.FENER)
 		"bos":
 			pass
 
 func _process(delta: float) -> void:
 	_zaman += delta
 	_suru_t = maxf(_suru_t - delta, 0.0)
+	_kar_adim(delta)
 	for i in 2:
 		_hasar[i] = maxf(_hasar[i] - delta * 1.8, 0.0)
 	var i2 := 0
@@ -77,6 +89,23 @@ func _process(delta: float) -> void:
 		else:
 			i2 += 1
 	queue_redraw()
+
+func _kar_adim(delta: float) -> void:
+	if _kar.is_empty():
+		for i in 260:
+			_kar.append([Vector2(randf() * 1920.0, randf() * 1080.0), randf_range(0.6, 1.4), randf_range(1.0, 2.6)])
+	var hedef := 0.0
+	if dunya != null:
+		hedef = 1.0 if dunya.tipi > 0.0 else 0.0
+	_tipi_g = move_toward(_tipi_g, hedef, delta * 0.4)
+	var ruzgar := Vector2(-40.0 - 520.0 * _tipi_g, 55.0 + 140.0 * _tipi_g)
+	var ek := size
+	for k in _kar:
+		k[0] += ruzgar * k[1] * delta
+		if k[0].y > ek.y + 4.0:
+			k[0] = Vector2(randf() * (ek.x + 400.0), -4.0)
+		if k[0].x < -4.0:
+			k[0] = Vector2(ek.x + randf() * 40.0, randf() * ek.y)
 
 func _ekran(p: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * p
@@ -94,6 +123,13 @@ func _draw() -> void:
 	if dunya == null:
 		return
 	var ek := size
+	# kar: hafif sürekli, tipide yoğun ve beyaz perde
+	if _tipi_g > 0.01:
+		draw_rect(Rect2(Vector2.ZERO, ek), Color(P.AYAZ, 0.18 * _tipi_g))
+	var gorunen := int(70 + 190 * _tipi_g)
+	for i in mini(gorunen, _kar.size()):
+		var k: Array = _kar[i]
+		draw_circle(k[0], k[2] * (1.0 + _tipi_g * 0.5), Color(1, 1, 1, 0.35 + 0.35 * _tipi_g))
 	# hasar / düşük can kenarlığı
 	for o in dunya.oyuncular:
 		var dusuk: float = 1.0 - clampf(o.can / (o.can_max * 0.35), 0.0, 1.0) if o.ayakta() else 0.0
@@ -106,6 +142,20 @@ func _draw() -> void:
 				draw_rect(Rect2(0, ek.y - w, ek.x, w), c)
 				draw_rect(Rect2(0, 0, w, ek.y), c)
 				draw_rect(Rect2(ek.x - w, 0, w, ek.y), c)
+	# ayaz: kenarlarda buz
+	var en_soguk := S.ISI_MAX
+	for o in dunya.oyuncular:
+		if o.ayakta():
+			en_soguk = minf(en_soguk, o.isi)
+	if en_soguk < S.ISI_SOGUK:
+		var g2: float = 1.0 - en_soguk / S.ISI_SOGUK
+		for k in 5:
+			var w2 := 14.0 + k * 14.0
+			var c2 := Color(P.AYAZ, g2 * (0.16 - k * 0.03))
+			draw_rect(Rect2(0, 0, ek.x, w2), c2)
+			draw_rect(Rect2(0, ek.y - w2, ek.x, w2), c2)
+			draw_rect(Rect2(0, 0, w2, ek.y), c2)
+			draw_rect(Rect2(ek.x - w2, 0, w2, ek.y), c2)
 	# oyuncu panelleri
 	for o in dunya.oyuncular:
 		_oyuncu_paneli(o, Vector2(20, ek.y - 112) if o.no == 1 else Vector2(ek.x - 392, ek.y - 112))
@@ -118,13 +168,19 @@ func _draw() -> void:
 		"yol":
 			if pil_hedef.x >= 0.0:
 				hedef = pil_hedef
-				metin = "Telsiz pili %d / %d  ·  işaretli binaya %d m" % [dunya.pil, S.PIL_GEREK, int(m.distance_to(hedef) / S.T * 2.0)]
+				var yg = dunya.yagmaci()
+				var yer := "çantalı zombiye" if yg != null and yg.p == pil_hedef else "işaretli binaya"
+				metin = "Telsiz pili %d / %d  ·  %s %d m" % [dunya.pil, S.PIL_GEREK, yer, int(m.distance_to(hedef) / S.T * 2.0)]
 			else:
-				metin = "Tahliye pistindeki telsize ulaş  ·  %d m" % int(m.distance_to(hedef) / S.T * 2.0)
+				metin = "Pistteki telsize ulaş  ·  %d m  ·  şimdi çağırırsan %d sn dayanırsın" % [int(m.distance_to(hedef) / S.T * 2.0), int(dunya.final_tahmini())]
 		"final":
 			metin = "Helikopter geliyor: %d sn  ·  dayan!" % int(ceil(dunya.final_sure))
 		"inis":
 			metin = "Helikopter indi: hepiniz piste!"
+	if dunya.faz == "yol":
+		var saat_m: String = "Saat %s  ·  pilot şafakta (05:00) kalkar" % dunya.saat_metni() if dunya.zaman < S.SAFAK else "Saat %s  ·  şafak söktü, pilot hazır" % dunya.saat_metni()
+		var sg := yazi.get_string_size(saat_m, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_yaz(saat_m, Vector2(ek.x - 20 - sg, 30), 15, P.SOLUK)
 	var gen := yazi.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
 	_panel(Rect2(ek.x * 0.5 - gen * 0.5, 14, gen, 38))
 	_yaz(metin, Vector2(ek.x * 0.5 - gen * 0.5, 40), 20, P.FENER if dunya.faz != "yol" else P.KUM, HORIZONTAL_ALIGNMENT_CENTER, gen)
@@ -143,6 +199,13 @@ func _draw() -> void:
 		var orta := ek * 0.5
 		var uc: Vector2 = orta + _suru_yon * minf(ek.x, ek.y) * 0.42
 		_ok(uc, _suru_yon, Color(P.ALARM, a), 18.0)
+	# tipi uyarısı / süresi
+	if dunya.tipi > 0.0 or dunya.tipi_uyari_verildi:
+		var tm := "TİPİ: içeriye ya da ateşin yanına sığın  ·  %d sn" % int(ceil(dunya.tipi)) if dunya.tipi > 0.0 else "Tipi geliyor: %d sn içinde sığınak bul" % int(ceil(dunya.tipi_sayac))
+		var ty := 62.0 if _suru_t <= 0.0 else 108.0
+		var tg := yazi.get_string_size(tm, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
+		_panel(Rect2(ek.x * 0.5 - tg * 0.5, ty, tg, 36))
+		_yaz(tm, Vector2(ek.x * 0.5 - tg * 0.5, ty + 25), 20, P.AYAZ, HORIZONTAL_ALIGNMENT_CENTER, tg)
 	# etkileşim ipuçları
 	for o in dunya.oyuncular:
 		if not o.ayakta():
@@ -157,8 +220,9 @@ func _draw() -> void:
 			"barikat": ad = "Kapıya barikat (tahta %d)" % o.tahta
 			"kaldir": ad = "Arkadaşını kaldır (basılı tut)"
 			"tezgah": ad = "Tezgâh: geliştir (parça %d)" % o.parca
-			"telsiz": ad = "Telsiz: helikopter çağır"
+			"telsiz": ad = "Telsiz: helikopter çağır (%d sn dayan)" % int(dunya.final_tahmini())
 			"telsiz_eksik": ad = "Telsizin pili yok: %d / %d" % [dunya.pil, S.PIL_GEREK]
+			"yak": ad = "Ateş yak (1 tahta)"
 		var sp := _ekran(o.p) + Vector2(0, -48)
 		var t2 := "%s  %s" % [tus, ad]
 		var w := yazi.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
@@ -193,6 +257,10 @@ static func pil_hedefi(d, m: Vector2) -> Vector2:
 		if kp.distance_to(m) < en_d:
 			en_d = kp.distance_to(m)
 			sonuc = kp
+	var yg = d.yagmaci() if d.yagma_acildi else null
+	if yg != null and yg.p.distance_to(m) < en_d:
+		en_d = yg.p.distance_to(m)
+		sonuc = yg.p
 	for y in d.yerler:
 		if y["tur"] == "pil" and (y["p"] as Vector2).distance_to(m) < en_d:
 			en_d = (y["p"] as Vector2).distance_to(m)
@@ -218,6 +286,13 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 	draw_rect(Rect2(p + Vector2(14, 36), Vector2(180, 10)), Color(0, 0, 0, 0.5))
 	draw_rect(Rect2(p + Vector2(14, 36), Vector2(180 * oran, 10)), P.ALARM if oran < 0.3 else renk)
 	_yaz("%d" % int(ceil(o.can)), p + Vector2(200, 47), 14, P.SOLUK)
+	# vücut ısısı (kar tanesi + çubuk)
+	var isi_oran: float = clampf(o.isi / S.ISI_MAX, 0.0, 1.0)
+	var isi_renk: Color = P.ALARM if o.isi <= 0.0 else (P.AYAZ if o.isi < S.ISI_SOGUK else P.FENER.lerp(P.AYAZ, 1.0 - isi_oran))
+	draw_rect(Rect2(p + Vector2(14, 56), Vector2(180, 5)), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(p + Vector2(14, 56), Vector2(180 * isi_oran, 5)), isi_renk)
+	if o.ayakta() and o.isi < S.ISI_SOGUK:
+		_yaz("ÜŞÜYOR" if o.isi > 0.0 else "DONUYOR", p + Vector2(130, 26), 14, isi_renk)
 	# dayanıklılık
 	var dmax: float = S.DAYANIKLILIK * (1.5 if o.gelis.has("sessiz") else 1.0)
 	draw_rect(Rect2(p + Vector2(14, 50), Vector2(180 * clampf(o.dayan / dmax, 0.0, 1.0), 3)), Color(P.SOLUK, 0.7))

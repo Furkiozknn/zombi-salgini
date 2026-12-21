@@ -27,6 +27,9 @@ const ZOMBI := Color("#090b0d")
 const ZOMBI_CILT := Color("#5f6d5c")
 const IRI_CILT := Color("#6b6a58")
 const KOSUCU_CILT := Color("#6d7a78")
+const YAGMACI_CILT := Color("#7a6a55")
+const ATES := Color("#ff9a3c")       # varil ve soba alevi
+const AYAZ := Color("#cfe9ff")       # donma kenarı
 const KAN := Color("#7d1f24")       # alarm kırmızısının koyusu (leke)
 
 const PANEL := Color(0.055, 0.075, 0.1, 0.88)

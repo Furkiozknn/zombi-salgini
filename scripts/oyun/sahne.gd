@@ -9,6 +9,7 @@ var dunya
 var kamera: Camera2D
 var sarsinti_acik := true
 var _pil_isiklari: Array = []      # [PointLight2D, kap indisi]
+var _ates_isiklari: Array = []     # [PointLight2D, ateş indisi]
 var serbest := false              # menüde kamera dünyayı kendi gezer
 var serbest_konum := Vector2.ZERO
 var _zemin: Node2D
@@ -127,6 +128,16 @@ func kur(d) -> void:
 	tl.position = d.harita.telsiz
 	add_child(tl)
 	_lambalar.append(tl)
+	_ates_isiklari.clear()
+	for ai in d.atesler.size():
+		var al := PointLight2D.new()
+		al.texture = _yuvarlak_doku
+		al.texture_scale = 1.8
+		al.color = P.ATES
+		al.energy = 0.0
+		al.position = d.atesler[ai]["p"]
+		add_child(al)
+		_ates_isiklari.append([al, ai])
 	# pil saklı dolaplar: yanıp sönen sıcak işaret ışığı
 	_pil_isiklari.clear()
 	for i in d.harita.pil_kaplar:
@@ -270,6 +281,10 @@ func olay(e: Dictionary) -> void:
 			_kivilcim(e["p"], 6 if e["t"] != "barikat_kirildi" else 14, Color("#6b5a45"))
 		"arandi", "aldi":
 			_kivilcim(e["p"], 4, P.KUM)
+		"yakti":
+			_kivilcim(e["p"], 12, P.ATES)
+		"yagmaci_oldu":
+			_kivilcim(e["p"], 14, P.FENER)
 
 func _leke(p: Vector2, r: float) -> void:
 	_leke_liste.append({"p": p, "r": r, "a": _rng.randf() * TAU, "renk": P.KAN, "tur": 0})
@@ -391,6 +406,41 @@ func _varliklari_ciz(kim: Node2D) -> void:
 		if not acik:
 			var pp: Vector2 = h.merkez(dunya.kaplar[pi[1]]["p"])
 			c.draw_circle(pp + Vector2(7, -5), 2.5, P.FENER if yan else P.FENER.darkened(0.6))
+	# ateşler: varil ve soba
+	for ai2 in _ates_isiklari:
+		var a: Dictionary = dunya.atesler[ai2[1]]
+		var ap: Vector2 = a["p"]
+		var kalan: float = a["kalan"]
+		var yan2: bool = kalan > 0.0
+		var al2: PointLight2D = ai2[0]
+		al2.energy = (2.6 + 0.3 * sin(_zaman * 13.0 + ap.x) + 0.06 * sin(_zaman * 29.0)) * clampf(kalan / 12.0, 0.3, 1.0) if yan2 else 0.0
+		al2.visible = yan2 and _goruntu_alani.grow(200).has_point(ap)
+		if not _gorunur(ap):
+			continue
+		if yan2:
+			# sıcak hale (ısınma alanı kadar)
+			for g in 4:
+				c.draw_circle(ap, S.ATES_R * (1.0 - g * 0.22), Color(P.ATES, 0.035 + g * 0.02))
+		if a["tur"] == "soba":
+			c.draw_rect(Rect2(ap - Vector2(11, 9), Vector2(22, 18)), Color("#2b2a28"))
+			c.draw_rect(Rect2(ap - Vector2(11, 9), Vector2(22, 18)), Color("#4a4741"), false, 2.0)
+			c.draw_line(ap + Vector2(6, -9), ap + Vector2(6, -18), Color("#4a4741"), 4.0)
+			c.draw_rect(Rect2(ap + Vector2(-6, -2), Vector2(12, 7)), P.ATES if yan2 else Color(0, 0, 0, 0.6))
+		else:
+			c.draw_circle(ap + Vector2(2, 3), 11.0, Color(0, 0, 0, 0.35))
+			c.draw_circle(ap, 10.0, Color("#3b2f28"))
+			c.draw_arc(ap, 10.0, 0, TAU, 20, Color("#5a4636"), 2.0)
+			c.draw_circle(ap, 6.5, Color("#1a1512"))
+		if yan2:
+			for f in 4:
+				var fa := _zaman * (5.0 + f) + f * 1.7
+				var fp := ap + Vector2(cos(fa) * 3.0, -2.0 - f * 2.0 + sin(fa * 1.3) * 1.5)
+				c.draw_circle(fp, 4.5 - f * 0.9, P.ATES.lerp(P.FENER, f * 0.25) if a["tur"] == "varil" else Color(0, 0, 0, 0))
+			if kalan < 20.0 and fmod(_zaman, 0.8) < 0.4:
+				c.draw_arc(ap, 15.0, 0, TAU * kalan / 20.0, 18, Color(P.ATES, 0.7), 1.5)
+		else:
+			c.draw_circle(ap + Vector2(-2, 1), 2.0, Color("#3a3633"))
+			c.draw_circle(ap + Vector2(2, -1), 1.6, Color("#3a3633"))
 	# tezgâh ve telsiz
 	for b in h.binalar:
 		if b["guvenli"] and b["tezgah"] != Vector2i(-1, -1):
@@ -498,7 +548,12 @@ func _zombi_ciz(c: Node2D, z) -> void:
 	elif z.gez != Vector2.ZERO:
 		yon = z.gez
 	var sal := sin(z.adim * 0.12) * 0.35
-	var cilt: Color = [P.ZOMBI_CILT, P.KOSUCU_CILT, P.IRI_CILT][z.tur]
+	var cilt: Color = [P.ZOMBI_CILT, P.KOSUCU_CILT, P.IRI_CILT, P.YAGMACI_CILT][z.tur]
+	if z.tur == S.YAGMACI:
+		# sırt çantası ve içindeki pilin ışığı
+		var arka: Vector2 = z.p - yon * r * 0.7
+		c.draw_rect(Rect2(arka - Vector2(8, 8), Vector2(16, 16)), Color("#3d3428"))
+		c.draw_circle(arka, 3.0, P.FENER if fmod(_zaman, 1.2) < 0.6 else P.FENER.darkened(0.5))
 	c.draw_circle(z.p + Vector2(2, 4), r * 1.05, Color(0, 0, 0, 0.35))
 	# kollar (öne uzanır)
 	var yan := yon.orthogonal()

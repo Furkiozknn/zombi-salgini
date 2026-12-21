@@ -51,8 +51,24 @@ Geride kalınan: içerik miktarı, silah çeşidi.
    koyulaştırıldı. Yeni oyunda eski çizim düğümü hatası → giderildi.
 5. Beşinci grup notu: dolapların ~%10'u "senden önce yağmalanmış" (açık, sönük).
 
+## Kış güncellemesi (19.12.2026): koşuyu uzatan içerik
+
+Eklenenler: vücut ısısı (dışarıda düşer, 0'da can gider, <30'da yavaşlar ve koşamaz), 1 tahtayla yakılan varil
+ve sobalar (ısıtır, sesi zombi çeker), dönemsel tipi (40 sn; dışarısı çok soğur, zombi yavaşlar ve az görür),
+4. pil yağmacı zombinin sırtında (dolabı boş çıkar, zombi kaçar, ölünce pil düşer), gece saati: pilot şafakta
+(7. dk) kalkar, erken çağrıda dayanma süresi uzar (en çok 240 sn). Harita 100x70 → 124x80.
+
+Profil (tohum 11/23/37, 24 koşu; önce → sonra):
+- Ortalama koşu: 2:17-5:27 → 2:50-8:19 (sıradan 7:37, ücretsiz 7:58, yayıncı 8:19).
+- Kurtuluş: 6/24. Yayıncı 3/3; sıradan, çok harcayan, ücretsiz 1/3; acemi, hırslı, hikâye, keşifçi 0/3.
+- Bitiş: yolda 12 (2si tipide), finalde 6, kurtuldu 6.
+- En uzun boş aralık 31-96 sn (şafağı beklerken). Donmadan ölen yok; botlar ateşe gidiyor.
+- Acemi bot 1 dk'da ölüyor: şarjör boşken doldurmuyor, sargıyı kullanmıyor (bot zayıflığı, oyun kuralı değil).
+- Kurallar testi 50/50. Pencereli tur Intel UHD 1280x720: ort. 17,6 ms (57 FPS), %95 22 ms, 47 MB.
+
 ## Kalan
 
 - İnsan eliyle oynayıp süre ve zorluk ölçmek (bot ölçümünün yerini tutmaz).
 - Acemi ve keşifçi erken ölüyor; acemi için kolay zorluk seçeneği düşünülebilir.
-- İçerik: 4. silah türü, ikinci zombi davranışı (ses çıkaran/çağıran) sonraki sürümde.
+- İçerik: 4. silah türü, ses çıkaran/çağıran zombi sonraki sürümde.
+- Kurtuluş oranı düştü (önceki 3/8 → 6/24); insan testiyle zorluk ayarı gerekebilir.

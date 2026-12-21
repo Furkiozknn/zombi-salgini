@@ -2,8 +2,8 @@ extends RefCounted
 ## Oyun kuralları ve denge sabitleri (tek yer). Simülasyon görüntüden bağımsızdır.
 
 const T := 32                    # karo boyu (piksel)
-const W := 100                   # harita genişliği (karo)
-const H := 70
+const W := 124                   # harita genişliği (karo)
+const H := 80
 
 # karo türleri
 const ASFALT := 0
@@ -49,7 +49,9 @@ const ZOMBILER := [
 	{"ad": "Yürüyen", "can": 5.0, "hiz": 62.0, "r": 12.0, "hasar": 6.0, "bekleme": 0.9, "itme_dir": 1.0, "barikat": 1.0},
 	{"ad": "Koşucu", "can": 2.5, "hiz": 168.0, "r": 11.0, "hasar": 5.0, "bekleme": 0.7, "itme_dir": 1.2, "barikat": 0.6},
 	{"ad": "İri", "can": 24.0, "hiz": 50.0, "r": 17.0, "hasar": 16.0, "bekleme": 1.2, "itme_dir": 0.25, "barikat": 4.0},
+	{"ad": "Yağmacı", "can": 14.0, "hiz": 92.0, "r": 13.0, "hasar": 9.0, "bekleme": 0.8, "itme_dir": 0.6, "barikat": 1.5},
 ]
+const YAGMACI := 3               # pili senden önce bulmuş, sırtında taşıyan zombi
 const KOKU := 150.0              # bu yakınlıkta zombi oyuncuyu görmeden fark eder
 const GORUS := 430.0             # görüş hattı varsa fark etme mesafesi
 const VURUS_MENZIL := 10.0       # zombi yarıçapı + oyuncu yarıçapı + bu
@@ -57,11 +59,36 @@ const VURUS_MENZIL := 10.0       # zombi yarıçapı + oyuncu yarıçapı + bu
 # sürü ve final
 const SURU_ARALIK := [105.0, 140.0]
 const SURU_UYARI := 6.0
-const FINAL_SURE := 75.0
+const FINAL_SURE := 75.0         # şafakta çağrılırsa dayanma süresi
+const SAFAK := 420.0             # pilot şafakta (koşunun 7. dakikası, oyun saati 05:00) hazır
+const FINAL_EK := 0.5            # şafaktan önce çağırınca her erken saniye için ek dayanma
+const FINAL_MAX := 240.0
 const FINAL_SURU_ARALIK := 11.0
 const BINIS_SURE := 2.5
 const PIST_R := 70.0
-const PIL_GEREK := 3            # telsiz için şehrin üç ayrı bölgesinden pil
+const PIL_GEREK := 4            # telsiz için pil: üç işaretli dolap + yağmacının sırtındaki
+
+# kış: vücut ısısı ve ateşler
+const ISI_MAX := 100.0
+const ISI_DIS := 0.85            # dışarıda saniyede kayıp
+const ISI_IC := 0.22             # bina içinde
+const ISI_ATES := 9.0            # yanan ateşin yanında kazanç
+const ATES_R := 115.0
+const ISI_SOGUK := 30.0          # altında yavaşlar, koşamaz
+const DONMA_HASAR := 1.6         # ısı 0 iken saniyede can kaybı
+const VARIL_SURE := 100.0
+const SOBA_SURE := 170.0
+const YAKMA_SURE := 1.0
+const ATES_GURULTU := 220.0      # yanan ateş çevresine ses yayar (4 sn'de bir)
+# tipi: dönemsel kar fırtınası; dışarısı çok soğur, zombiler yavaşlar ve az görür
+const TIPI_ILK := 150.0
+const TIPI_ARALIK := [170.0, 220.0]
+const TIPI_UYARI := 12.0
+const TIPI_SURE := 40.0
+const ISI_TIPI_DIS := 3.2
+const ISI_TIPI_IC := 0.55
+const TIPI_ZOMBI_HIZ := 0.75
+const TIPI_GORUS := 230.0
 
 # geliştirmeler (güvenli evdeki tezgâh)
 const GELISTIRME_FIYAT := 3

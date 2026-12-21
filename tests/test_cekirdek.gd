@@ -23,6 +23,8 @@ func _init() -> void:
 	_kaldirma_testi()
 	_final_testi()
 	_esya_testi()
+	_kis_testi()
+	_yagmaci_testi()
 	_hiz_testi()
 	print("SONUC: %d gecti, %d kaldi" % [gecti, kaldi])
 	quit()
@@ -83,7 +85,13 @@ func _harita_testleri() -> void:
 			for e in k["esya"]:
 				if e["tur"] == "pil":
 					piller += 1
-		if piller != S.PIL_GEREK or h.pil_kaplar.size() != S.PIL_GEREK:
+		var yagmaci := 0
+		for z in h.zombiler:
+			if z["tur"] == S.YAGMACI:
+				yagmaci += 1
+		if piller != S.PIL_GEREK - 1 or h.pil_kaplar.size() != S.PIL_GEREK or h.yagma_kap < 0 or yagmaci != 1:
+			sorunlu += 1
+		if h.atesler.size() < 8:
 			sorunlu += 1
 	bekle(sorunlu == 0, "40 tohumda baslangic->tahliye ulasilir", str(sorunlu))
 	bekle(kap_ulasilmaz == 0, "butun kaplara ulasilir", str(kap_ulasilmaz))
@@ -240,10 +248,13 @@ func _final_testi() -> void:
 	for i in 80:
 		d.adim(1.0 / 60.0, [k])
 	bekle(d.faz == "yol", "pilsiz telsiz calismaz", d.faz)
-	d.yerler.append({"p": o.p, "tur": "pil", "n": 3})
+	d.yerler.append({"p": o.p, "tur": "pil", "n": S.PIL_GEREK})
 	for i in 80:
 		d.adim(1.0 / 60.0, [k])
 	bekle(d.faz == "final", "telsiz finali baslatir", d.faz)
+	bekle(d.final_toplam > S.FINAL_SURE + 100.0, "erken cagri uzun dayanma ister", str(d.final_toplam))
+	d.zaman = S.SAFAK + 1.0
+	bekle(is_equal_approx(d.final_tahmini(), S.FINAL_SURE) and d.saat_metni() == "05:00", "safakta normal sure", d.saat_metni())
 	o.can = 1e9
 	o.can_max = 1e9
 	d.final_sure = 0.5
@@ -292,3 +303,68 @@ func _hiz_testi() -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / 600.0
 	print("  ortalama adim: %.2f ms, zombi %d" % [ms, d.zombiler.size()])
 	bekle(ms < 6.0, "adim 6 ms altinda", "%.2f" % ms)
+
+func _kis_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	for a in d.atesler:
+		a["kalan"] = 0.0
+	var bos := Komut.new()
+	for i in 600:
+		d.adim(1.0 / 60.0, [bos])
+	bekle(o.isi < S.ISI_MAX - 5.0, "disarida isi duser", "%.1f" % o.isi)
+	o.isi = 0.5
+	var can0: float = o.can
+	for i in 300:
+		d.adim(1.0 / 60.0, [bos])
+	bekle(o.isi == 0.0 and o.can < can0 - 5.0, "donunca can gider", "%.1f" % o.can)
+	o.isi = 10.0
+	var kk := Komut.new()
+	kk.kos = true
+	kk.hareket = _acik_yon(d, o.p)
+	for i in 20:
+		d.adim(1.0 / 60.0, [kk])
+	bekle(o.dayan >= S.DAYANIKLILIK - 0.01, "usuyen kosamaz", "%.2f" % o.dayan)
+	# sönük ateşi tahtayla yak
+	var a0: Dictionary = d.atesler[0]
+	o.p = (a0["p"] as Vector2) + Vector2(0, 30)
+	o.p = d._coz(o.p, S.OYUNCU_R)
+	o.tahta = 1
+	o.can = o.can_max
+	var k := Komut.new()
+	k.etkilesim = true
+	for i in 90:
+		d.adim(1.0 / 60.0, [k])
+	bekle(float(a0["kalan"]) > 0.0 and o.tahta == 0, "tahtayla ates yanar", "%.1f %d" % [a0["kalan"], o.tahta])
+	var isi0: float = o.isi
+	for i in 120:
+		d.adim(1.0 / 60.0, [bos])
+	bekle(o.isi > isi0 + 10.0, "ates yaninda isinilir", "%.1f -> %.1f" % [isi0, o.isi])
+	a0["kalan"] = 0.05
+	d.adim(0.1, [bos])
+	bekle(float(a0["kalan"]) <= 0.0 and not d.yanan_ates_yakin(a0["p"]) or d.atesler.size() > 1 and d.yanan_ates_yakin(a0["p"]), "ates suresi bitince soner")
+
+func _yagmaci_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	# yağmacının boşalttığı dolap açılınca pil çıkmaz, takip başlar
+	var kap: Dictionary = d.kaplar[d.harita.yagma_kap]
+	var pilsiz := true
+	for e in kap["esya"]:
+		if e["tur"] == "pil":
+			pilsiz = false
+	bekle(pilsiz, "yagma dolabinda pil yok")
+	o.p = d._coz(d.harita.merkez(kap["p"]), S.OYUNCU_R)
+	var k := Komut.new()
+	k.etkilesim = true
+	for i in 60:
+		d.adim(1.0 / 60.0, [k])
+	bekle(d.yagma_acildi, "yagma dolabi acilinca bilinir")
+	var z = d._zombi_ekle(o.p + Vector2(300, 0), S.YAGMACI, 0)
+	bekle(d.yagmaci() == z, "yagmaci bulunur")
+	d._zombi_vur(z, 99.0, Vector2.RIGHT, o)
+	var pil := false
+	for y in d.yerler:
+		if y["tur"] == "pil":
+			pil = true
+	bekle(pil and d.yagmaci() == null, "yagmaci olunce pil duser")

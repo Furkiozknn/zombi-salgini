@@ -1,10 +1,10 @@
 # Zombi Salgını
 
-Üstten görünümlü gece şehri hayatta kalma koşusu. Her koşuda yeni bir şehir: üç telsiz pilini bul, şehrin öbür
-ucundaki tahliye pistine ulaş, helikopteri çağır, gelene kadar dayan ve bin. Tek kişi ya da iki kişi aynı ekranda.
+Üstten görünümlü gece şehri hayatta kalma koşusu. Her koşuda yeni bir kış şehri: dört telsiz pilini bul, soğukta
+donmadan şehrin öbür ucundaki tahliye pistine ulaş, helikopteri çağır, gelene kadar dayan ve bin. Tek kişi ya da iki kişi aynı ekranda.
 
-A top-down night-city zombie survival run for the browser. Every run builds a new city: find three radio
-batteries, cross to the evacuation pad, call the helicopter and hold out until it lands. Solo or two players
+A top-down night-city zombie survival run for the browser. Every run builds a new winter city: find four radio
+batteries, keep warm, cross to the evacuation pad, call the helicopter and hold out until it lands. Solo or two players
 on one screen. Made with Godot 4.
 
 **Oyna / Play:** https://furkiozknn.github.io/zombi-salgini/ · [itch.io](https://furkiozknn.itch.io/zombi-salgini)
@@ -13,12 +13,16 @@ on one screen. Made with Godot 4.
 
 ## Nasıl oynanır
 
-- Yanıp sönen sarı ışıklı dolaplardan üç telsiz pilini topla, tahliye pistine git, telsizle helikopter çağır,
-  75 saniye dayan ve bin.
+- Yanıp sönen sarı ışıklı dolaplardan üç telsiz pilini topla; dördüncüsü kaçan bir yağmacı zombinin sırtında,
+  onu öldürünce düşer. Tahliye pistine git, telsizle helikopter çağır, dayan ve bin.
+- Pilot şafakta (7. dakika) hazır: o zaman çağırırsan 75 saniye dayanırsın; erken çağırırsan bekleme uzar (en çok 240 saniye).
+- Soğuk: dışarıda vücut ısın düşer, binada daha yavaş. Isı azalınca yavaşlar, koşamazsın; sıfırda canın gider.
+  Varil ve sobaları 1 tahtayla yakıp ısın, ama ateşin sesi zombileri çeker. Ara sıra tipi çıkar: dışarısı çok soğur,
+  zombiler yavaşlar ve az görür.
 - Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Mermi sınırlıdır.
 - Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur.
 - Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al (büyük şarjör, hızlı doldurma, kalın mont, sessiz adım).
-- Sürü gelmeden önce uyarılırsın. Üç silah ve levye, üç zombi türü var.
+- Sürü gelmeden önce uyarılırsın. Üç silah ve levye, dört zombi türü var.
 - İki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır.
 
 ## Kontroller
@@ -60,6 +64,7 @@ Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek
 ## Sürüm
 
 - `v0.1.0`: ilk sürüm. Gece şehri, üç pil ve tahliye, üç silah ve levye, üç zombi türü, barikat, sürüler, bir ya da iki kişi aynı ekranda.
+- `v0.2.0`: kış güncellemesi. Vücut ısısı, yakılabilen varil ve sobalar, tipi, pili sırtında taşıyan yağmacı zombi (artık dört pil), şafak saati, daha büyük şehir.
 
 ## Lisans
 

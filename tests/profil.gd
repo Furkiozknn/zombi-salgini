@@ -44,7 +44,7 @@ func _init() -> void:
 		var satirlar := []
 		for t in tohumlar:
 			var r := _kos(ad, PROFILLER[ad], t)
-			_yaz("  .. %s tohum %d bitti: %s %s pil %d" % [ad, t, r["sonuc"], _sure(r["sure"]), r["pil"]])
+			_yaz("  .. %s tohum %d bitti: %s %s pil %d donma %.0f can, bitis fazi %s" % [ad, t, r["sonuc"], _sure(r["sure"]), r["pil"], r["dondu"], r["son_faz"]])
 			satirlar.append(r)
 			for k in top:
 				top[k] += r[k]
@@ -89,15 +89,19 @@ func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
 	var kap := 0
 	var tur_goruldu := {}
 	var en_bolge := 0.0
+	var son_faz := ""
 	while d.faz != "bitti" and d.zaman < SINIR:
 		var ks := []
 		for b in botlar:
 			ks.append(b.komut(d, DT))
+		var faz_once: String = d.faz + ("/tipi" if d.tipi > 0.0 else "")
 		d.adim(DT, ks)
+		if d.faz == "bitti" and son_faz == "":
+			son_faz = faz_once
 		var yeni := ""
 		for e in d.olaylar:
 			match e["t"]:
-				"suru_uyari", "final", "inis", "gelisti", "dustu", "barikat_kirildi":
+				"suru_uyari", "final", "inis", "gelisti", "dustu", "barikat_kirildi", "yakti", "yagma_bos", "yagmaci_oldu", "tipi_uyari", "tipi_bitti":
 					yeni = e["t"]
 				"aldi":
 					if e["tur"] == "silah":
@@ -140,6 +144,9 @@ func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
 	if d.zaman - son_yenilik > bosluk:
 		bosluk = d.zaman - son_yenilik
 		bosluk_yer = "%s'den sona kadar" % _sure(son_yenilik)
+	var dondu := 0.0
+	for o in d.oyuncular:
+		dondu += o.dondu
 	var oldurme := 0
 	var ates := 0
 	var isabet := 0
@@ -149,4 +156,4 @@ func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
 		isabet += o.isabet
 	return {"tohum": t, "sonuc": d.sonuc if d.sonuc != "" else "sure_doldu", "kurtulus": 1 if d.sonuc == "kurtuldu" else 0,
 		"sure": d.zaman, "oldurme": oldurme, "isabet": 100.0 * isabet / maxf(ates, 1.0), "bosluk": bosluk, "bosluk_yer": bosluk_yer,
-		"cephanesiz": cephanesiz, "en_az_mermi": float(en_az), "dusme": dusme, "kap": kap, "bolge": int(en_bolge * 100.0), "pil": d.pil}
+		"cephanesiz": cephanesiz, "en_az_mermi": float(en_az), "dusme": dusme, "kap": kap, "bolge": int(en_bolge * 100.0), "pil": d.pil, "dondu": dondu, "son_faz": son_faz}

@@ -6,6 +6,8 @@ const S = preload("res://scripts/sim/sabit.gd")
 var tiles := PackedByteArray()
 var binalar: Array = []          # {r: Rect2i, guvenli: bool, tezgah: Vector2i}
 var pil_kaplar: Array = []       # pil saklı dolapların indisleri (işaretli binalar)
+var yagma_kap := -1              # pili yağmacının aldığı dolap (açınca boş çıkar)
+var atesler: Array = []          # {p: Vector2, tur: "varil"|"soba", yanik: bool}
 var kaplar: Array = []           # {p: Vector2i, esya: Array, acik: bool, bina: int}
 var zombiler: Array = []         # {p: Vector2, tur: int}
 var yerler: Array = []           # yerdeki eşya {p: Vector2, tur: String, n: int}
@@ -98,6 +100,7 @@ func _uret() -> void:
 	_lambalar()
 	_guvenli_evler()
 	_esyalar()
+	_atesler()
 	_zombiler()
 
 func _kaldirim(r: Rect2i) -> void:
@@ -304,17 +307,17 @@ func _esyalar() -> void:
 		var adet := 1 if _rng.randf() < 0.7 else 2
 		for a in adet:
 			var r := _rng.randf()
-			if r < 0.34:
-				e.append({"tur": "tabanca", "n": _rng.randi_range(8, 14)})
-			elif r < 0.42:
-				e.append({"tur": "fisek", "n": _rng.randi_range(3, 6)})
-			elif r < 0.52 and z > 0.4:
+			if r < 0.36:
+				e.append({"tur": "tabanca", "n": _rng.randi_range(10, 16)})
+			elif r < 0.45:
+				e.append({"tur": "fisek", "n": _rng.randi_range(4, 7)})
+			elif r < 0.55 and z > 0.4:
 				e.append({"tur": "tufek", "n": _rng.randi_range(10, 20)})
-			elif r < 0.64:
+			elif r < 0.66:
 				e.append({"tur": "sargi", "n": 1})
 			elif r < 0.80:
 				e.append({"tur": "parca", "n": _rng.randi_range(1, 2)})
-			elif r < 0.92:
+			elif r < 0.96:
 				e.append({"tur": "tahta", "n": _rng.randi_range(1, 2)})
 	# telsiz pilleri: yolun üç bandında birer dolap
 	for bant in [[0.18, 0.42], [0.42, 0.68], [0.68, 0.95]]:
@@ -338,13 +341,37 @@ func _esyalar() -> void:
 		var sec: int = aday[_rng.randi() % aday.size()]
 		kaplar[sec]["esya"].append({"tur": "pil", "n": 1})
 		pil_kaplar.append(sec)
+	# aradığın pili senden önce biri bulmuş: orta banttaki pil yağmacının sırtında
+	if pil_kaplar.size() >= 2:
+		yagma_kap = pil_kaplar[1]
+		var yk: Array = kaplar[yagma_kap]["esya"]
+		for j in range(yk.size() - 1, -1, -1):
+			if yk[j]["tur"] == "pil":
+				yk.remove_at(j)
+		# dördüncü pil: son bantta ayrı bir dolap
+		var aday4 := []
+		for i in kaplar.size():
+			if pil_kaplar.has(i):
+				continue
+			var ok4 := true
+			for y in kaplar[i]["esya"]:
+				if y["tur"] == "silah":
+					ok4 = false
+			var z4 := bolge(merkez(kaplar[i]["p"]))
+			if ok4 and z4 > 0.55 and z4 < 0.9:
+				aday4.append(i)
+		if not aday4.is_empty():
+			var s4: int = aday4[_rng.randi() % aday4.size()]
+			kaplar[s4]["esya"].append({"tur": "pil", "n": 1})
+			pil_kaplar.append(s4)
 	# senden önce gelen olmuş: bazı dolaplar çoktan boşaltılmış (açık görünür, vakit kaybettirmez)
-	for k in kaplar:
+	for ki in kaplar.size():
+		var k: Dictionary = kaplar[ki]
 		var silahli := false
 		for y in k["esya"]:
 			if y["tur"] == "silah" or y["tur"] == "pil":
 				silahli = true
-		if not silahli and bolge(merkez(k["p"])) > 0.15 and _rng.randf() < 0.1:
+		if not silahli and ki != yagma_kap and bolge(merkez(k["p"])) > 0.15 and _rng.randf() < 0.1:
 			k["esya"] = []
 			k["acik"] = true
 	# güvenli evlerde tahta ve parça hazır
@@ -357,8 +384,45 @@ func _esyalar() -> void:
 	yerler.append({"p": baslangic + Vector2(26, -10), "tur": "tahta", "n": 2})
 	yerler.append({"p": baslangic + Vector2(-20, 16), "tur": "sargi", "n": 1})
 
+## Kış ateşleri: her güvenli evde soba, sokaklarda varil (başlangıçtaki yanık), pistte bir varil.
+func _atesler() -> void:
+	for b in binalar:
+		if not b["guvenli"] or b["tezgah"] == Vector2i(-1, -1):
+			continue
+		var tz: Vector2i = b["tezgah"]
+		for dx in [2, -2, 3, -3, 1, -1]:
+			var c := tz + Vector2i(dx, 0)
+			if t(c.x, c.y) == S.IC and not _kap_var(c) and not _kapi_yaninda(c):
+				atesler.append({"p": merkez(c), "tur": "soba", "yanik": false})
+				break
+	atesler.append({"p": baslangic + Vector2(70, 40), "tur": "varil", "yanik": false})
+	atesler.append({"p": tahliye + Vector2(-90, 60), "tur": "varil", "yanik": false})
+	# sokak varilleri: bölge bantlarına yayılmış
+	for bant in 9:
+		var hedef := 0.08 + bant * 0.1
+		var konan := false
+		for deneme in 500:
+			if konan:
+				break
+			var gev := 1.0 if deneme < 250 else 1.8   # bulunamazsa ölçüt gevşer
+			var c := Vector2i(_rng.randi_range(2, S.W - 3), _rng.randi_range(2, S.H - 3))
+			var tt := t(c.x, c.y)
+			if tt != S.KALDIRIM and tt != S.CIM:
+				continue
+			var p := merkez(c)
+			if absf(bolge(p) - hedef) > 0.05 * gev:
+				continue
+			var yakin := false
+			for a in atesler:
+				if (a["p"] as Vector2).distance_to(p) < 9 * S.T / gev:
+					yakin = true
+			if yakin:
+				continue
+			atesler.append({"p": p, "tur": "varil", "yanik": false})
+			konan = true
+
 func _zombiler() -> void:
-	var hedef := 52
+	var hedef := 70
 	var deneme := 0
 	while zombiler.size() < hedef and deneme < 4000:
 		deneme += 1
@@ -379,3 +443,12 @@ func _zombiler() -> void:
 		elif r < 0.12 + 0.22 * z:
 			tur = 1
 		zombiler.append({"p": p, "tur": tur})
+	if yagma_kap >= 0:
+		var kp := merkez(kaplar[yagma_kap]["p"])
+		for deneme2 in 400:
+			var c2 := Vector2i(int(kp.x / S.T) + _rng.randi_range(-9, 9), int(kp.y / S.T) + _rng.randi_range(-9, 9))
+			var t2 := t(c2.x, c2.y)
+			if S.kati(t2) or t2 == S.PIST or merkez(c2).distance_to(kp) < 4 * S.T:
+				continue
+			zombiler.append({"p": merkez(c2), "tur": S.YAGMACI})
+			break
