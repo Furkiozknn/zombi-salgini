@@ -77,6 +77,7 @@ func _ready() -> void:
 	dokun.fare_gecir = false
 	add_child(dokun)
 	ortak = preload("res://scripts/oyun/ortak.gd").new()
+	ortak.taban = 0.7
 	ortak.adres = "https://furkiozknn.github.io/zombi-salgini/"
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
 	ortak.paylas = _paylas_metni
@@ -470,6 +471,7 @@ func _process(delta: float) -> void:
 	girdiler[0].fare_var = not dokun.aktif
 	girdiler[0].dokunmatik = dokun.aktif
 	sahne.dokunmatik_pay(dokun.aktif)
+	arayuz.dokunmatik = dokun.aktif
 	_birikim = minf(_birikim + delta, ADIM * 4.0)
 	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN and not dokun.aktif else Vector2(-1, -1)
 	var adim_sayisi := 0

@@ -12,7 +12,9 @@ var _cerceve: bool = OS.has_feature("web") and bool(JavaScriptBridge.eval("windo
 var kose := Vector2(1, 0)        # düğmelerin köşesi (0-1)
 var pay_yeri := Vector2(1, 1)  # paylaş düğmesinin yeri (0-1)
 var ingilizce := false
+var dokunma := false             # parmakla oynanıyor: yazılar ekran tuşlarını anlatır
 var ses := 1.0
+var taban := 1.0                # oyunun kendi ses kazancı: oyunlar birbirine yakın duyulsun
 var dil := Dil.new()
 
 var _kutu: HBoxContainer
@@ -25,7 +27,9 @@ var _pay_t := 0.0
 func _init() -> void:
 	layer = 80
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	dil.kur(Ceviri.TABLO)
+	dil.kur(Ceviri.TABLO, Ceviri.DOKUNMA)
+	if OS.has_feature("web"):
+		dokunma = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
 
 
 func _ready() -> void:
@@ -100,10 +104,22 @@ func _process(dt: float) -> void:
 		_pay_d.position = (b - _pay_d.size) * pay_yeri + Vector2(14, 14) * (Vector2.ONE - pay_yeri * 2.0) - bos * floorf(pay_yeri.x * pay_yeri.y)
 
 
+func _input(e: InputEvent) -> void:
+	var d := dokunma
+	if e is InputEventScreenTouch:
+		d = true
+	elif e is InputEventKey and e.pressed and not e.has_meta(&"ekran_tusu"):
+		d = false
+	if d != dokunma:
+		dokunma = d
+		dil_sec(ingilizce, false)
+
+
 func dil_sec(en: bool, yaz := true) -> void:
 	ingilizce = en
 	TranslationServer.remove_translation(dil)
-	if en:
+	dil.sec(en, dokunma)
+	if en or dokunma:
 		TranslationServer.add_translation(dil)
 	TranslationServer.set_locale("en" if en else "tr")
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
@@ -115,7 +131,7 @@ func dil_sec(en: bool, yaz := true) -> void:
 
 func ses_sec(v: float, yaz := true) -> void:
 	ses = clampf(snappedf(v, 0.1), 0.0, 1.0)
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(ses * ses, 0.00001)))
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(ses * ses * taban, 0.00001)))
 	_ses_yaz()
 	if yaz:
 		_sakla("ses", str(ses))

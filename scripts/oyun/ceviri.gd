@@ -179,4 +179,13 @@ const TABLO := [
 	["Av soluğu", "Hunter's wind"],
 	["Zombi indirince koşu gücün dolar", "Dropping a zombie refills your stamina"],
 	["#. oyuncu", "Player #"],
+	["Çalar saat #", "Alarm clock #"],
+]
+
+## Parmakla oynanırken: [Türkçe metin, dokunmatikte Türkçesi, dokunmatikte İngilizcesi].
+const DOKUNMA := [
+	["1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · G ya da sağ tık çalar saat · 1-5 ya da tekerlek silah", "Soldaki çubukla yürü, sonuna kadar itince koşarsın. Ateş: basılı tut, nişanı kendi alır. Kullan: basılı tut (ara, kapı, telsiz). Doldur, Silah, Saat (zombileri çeker) ve Sargı da sağda.", "Walk with the stick on the left; push it all the way to run. Fire: hold, it aims by itself. Use: hold (search, doors, radio). Reload, Weapon, Clock (lures zombies) and Bandage are on the right too."],
+	["2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah · Home ya da Num 4 çalar saat. Oyun kolu da olur.", "İki kişilik oyun klavye ya da oyun kolu ister.", "Two-player mode needs a keyboard or gamepad."],
+	["İki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat.", "Üstteki II oyunu duraklatır.", "II at the top pauses the game."],
+	["+1 çalar saat (G: at, zombiler ona gitsin)", "+1 çalar saat (Saat: at, zombiler ona gitsin)", "+1 alarm clock (Clock: throw it, zombies follow)"],
 ]

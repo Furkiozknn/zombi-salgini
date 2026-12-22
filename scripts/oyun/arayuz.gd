@@ -14,6 +14,7 @@ var _suru_t := 0.0
 var _suru_yon := Vector2.RIGHT
 var _hasar := [0.0, 0.0]
 var _zaman := 0.0
+var dokunmatik := false           # ekran tuşları açık
 var nisangah := Vector2(-1, -1)
 var _kar: Array = []             # ekran uzayında kar taneleri [konum, hız, boy]
 var _tipi_g := 0.0               # tipi yoğunluğu (yumuşak geçiş)
@@ -178,7 +179,12 @@ func _draw() -> void:
 			draw_rect(Rect2(ek.x - w2, 0, w2, ek.y), c2)
 	# oyuncu panelleri
 	for o in dunya.oyuncular:
-		_oyuncu_paneli(o, Vector2(20, ek.y - 112) if o.no == 1 else Vector2(ek.x - 392, ek.y - 112))
+		if dokunmatik:              # ekran tuşlarının arasında, okunacak boyda
+			draw_set_transform(Vector2(ek.x * 0.5 - 430.0, ek.y - 172.0), 0.0, Vector2(1.7, 1.7))
+			_oyuncu_paneli(o, Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO)
+		else:
+			_oyuncu_paneli(o, Vector2(20, ek.y - 112) if o.no == 1 else Vector2(ek.x - 392, ek.y - 112))
 	# hedef
 	var hedef: Vector2 = dunya.harita.telsiz if dunya.faz == "yol" else dunya.harita.tahliye
 	var m: Vector2 = dunya.merkez()
@@ -233,7 +239,7 @@ func _draw() -> void:
 		var h: Dictionary = dunya.etkilesim_hedefi(o)
 		if h.is_empty():
 			continue
-		var tus := "E" if o.no == 1 else "Enter"
+		var tus := ("Kullan" if dokunmatik else "E") if o.no == 1 else "Enter"
 		var ad := ""
 		match h["tur"]:
 			"ara": ad = "Ara (basılı tut)"
@@ -261,7 +267,7 @@ func _draw() -> void:
 	for i in _bildirim.size():
 		var b2: Dictionary = _bildirim[i]
 		var a2: float = clampf((3.2 - b2["t"]) / 0.5, 0.0, 1.0)
-		_yaz(b2["m"], Vector2(0, ek.y - 150 - (_bildirim.size() - 1 - i) * 26), 18, Color(b2["renk"], a2), HORIZONTAL_ALIGNMENT_CENTER, ek.x)
+		_yaz(b2["m"], Vector2(0, ek.y - (195 if dokunmatik else 150) - (_bildirim.size() - 1 - i) * 26), 18, Color(b2["renk"], a2), HORIZONTAL_ALIGNMENT_CENTER, ek.x)
 
 ## Pil eksikse en yakın açılmamış pil dolabı ya da yerdeki pil; yoksa (-1, -1).
 static func pil_hedefi(d, m: Vector2) -> Vector2:
@@ -336,8 +342,8 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 		_yaz(str(i + 1), q + Vector2(4, 14), 12, P.KUM if var_mi else Color(P.SOLUK, 0.35))
 		if var_mi:
 			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18, 14][i], 9), P.SOLUK, 2.0)
-	_yaz("Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(206, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
-	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(206, 80), 12, P.SOLUK)
+	_yaz("Çalar saat %d" % o.saat_n if dokunmatik else "Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(206, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
+	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(198 if dokunmatik else 206, 80), 11 if dokunmatik else 12, P.SOLUK)
 
 func _kenar_oku(sp: Vector2, renk: Color, boy: float) -> void:
 	var ek := size

@@ -72,3 +72,8 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - `S.KARAKTERLER` (Bekçi, Hemşire, Marangoz, Kurye), `S.KARTLAR` (10). Kart seçince 25 can, 25 ısı, 8 tabanca mermisi.
 - Yay (5): sessiz, ok yerden alınır. Çığırtkan bağırınca çevredekiler koşar; Ayaz ölünce üşütür, zombileri dondurur.
 - Denge botla (sıradan, 6 şehir): 2/6 kurtuluş, 6:45; aynı şehirlerde eski sürüm 3/6, 7:39.
+
+## v0.6.2 (22.12.2026)
+- Telefonda durum paneli büyük ve okunur; telefonda dokunmatik anlatım ve yerleşim, İngilizce arayüzde kalan Türkçeler, ses düzeyi dengesi.
+- Denge (sıradan bot, 12 şehir: 1-6, 11, 23, 37, 41, 53, 67): v0.5.0 4/12, v0.6.1 4/12 kurtuluş. Kart canı, Ayaz ve öfke hızını yumuşatmak sonucu değiştirmedi (3/12), geri alındı.
+- Dokunmatikte ayrı metin: çeviri tablosunda `DOKUNMA`. Paylaşma düğmesi tıklanarak denendi.

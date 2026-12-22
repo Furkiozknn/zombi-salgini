@@ -7,6 +7,8 @@ const IZ := &"ekran_tusu"        # ürettiğimiz tuş olaylarının işareti (ci
 const R := 92.0                  # çubuğun yarıçapı
 const YERLER := [Vector2(-118, -118), Vector2(-282, -92), Vector2(-256, -246), Vector2(-104, -290), Vector2(-424, -84), Vector2(-398, -222)]
 
+var yerler := YERLER             # düğmelerin sağ alt köşeden uzaklığı; oyun kendine göre değiştirebilir
+var cubuk_gizli := Callable()    # () -> bool: çubuğun yerinde bir liste açık, çubuk çizilmez ve dokunuş almaz
 var duzen := Callable()          # () -> Array
 var iki_cubuk := Callable()      # () -> bool: sağda 2. oyuncunun çubuğu (ok tuşları)
 var cubuk := [KEY_A, KEY_D, KEY_W, KEY_S]   # sol, sağ, yukarı, aşağı (0: yok)
@@ -14,6 +16,7 @@ var kos_tusu := 0                # çubuk sonuna kadar itilince basılan tuş
 var durak_yeri := Vector2(0.5, 0.0)         # duraklat düğmesi: ekran oranı (0: gösterme)
 var durak_kay := Vector2(0, 50)
 var fare_gecir := true           # tuşlara değmeyen dokunuş fare tıklaması sayılsın
+var tiklanir := Callable()        # (Vector2) -> bool: burada arayüz düğmesi var, dokunuş çubuğa değil ona gitsin
 var aktif := false               # tuşlar şu an ekranda
 
 var _dokunuldu := false
@@ -86,7 +89,7 @@ func _yerlestir(istenen: Array) -> void:
 			d["p"] = b * durak_yeri + durak_kay
 			d["r"] = 34.0
 		else:
-			d["p"] = b + YERLER[i]
+			d["p"] = b + yerler[i]
 			d["r"] = 78.0 if i == 0 else 58.0
 
 
@@ -165,8 +168,12 @@ func _bas(parmak: int, p: Vector2) -> void:
 			d["parmak"] = parmak
 			_tus(d["tus"], true)
 			return
+	if fare_gecir and _fare_parmak < 0 and tiklanir.is_valid() and tiklanir.call(p):
+		_fare_parmak = parmak
+		_fare(p, 1)
+		return
 	var b := _boy()
-	for i in _cubuklar.size():
+	for i in (0 if cubuk_gizli.is_valid() and cubuk_gizli.call() else _cubuklar.size()):
 		var c: Dictionary = _cubuklar[i]
 		var bolge := Rect2(0 if i == 0 else b.x * 0.55, b.y * 0.4, b.x * 0.45, b.y * 0.6)
 		if c["parmak"] < 0 and bolge.has_point(p):
@@ -244,7 +251,7 @@ func _ciz() -> void:
 		return
 	if not aktif:
 		return
-	for c: Dictionary in _cubuklar:
+	for c: Dictionary in ([] if cubuk_gizli.is_valid() and cubuk_gizli.call() else _cubuklar):
 		var tut: bool = c["parmak"] >= 0
 		var m: Vector2 = c["merkez"] if tut else c["taban"]
 		var uc: Vector2 = m + ((c["uc"] as Vector2) - m).limit_length(R) if tut else m
