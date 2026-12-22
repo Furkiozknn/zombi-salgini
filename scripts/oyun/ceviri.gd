@@ -122,6 +122,8 @@ const TABLO := [
 	["ÜŞÜYOR", "COLD"],
 	["DONUYOR", "FREEZING"],
 	["Çalar saat #  ({})", "Alarm clock #  ({})"],
+	["sessiz", "silent"],
+	["helikopterde", "in the helicopter"],
 	["Sargı #", "Bandages #"],
 	["Tahta #", "Planks #"],
 	["Parça #", "Parts #"],

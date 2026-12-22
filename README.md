@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.6.3`: İngilizcede kalan iki sözcük çevrildi, malzeme satırı panelden taşmıyor.
 - `v0.6.2`: telefonda durum paneli büyük ve okunur; telefonda dokunmatik anlatım ve yerleşim, İngilizce arayüzde kalan Türkçeler, ses düzeyi dengesi.
 - `v0.6.1`: itch.io tam ekran düğmesi sağ alttaki ses ve paylaş düğmelerini örtmüyor.
 - `v0.6.0`: dört karakter, her telsiz pilinde üç karttan birini seçme (10 kart), sessiz yay ve iki yeni zombi (Çığırtkan, Ayaz).

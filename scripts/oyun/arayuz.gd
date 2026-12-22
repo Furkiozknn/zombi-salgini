@@ -343,7 +343,12 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 		if var_mi:
 			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18, 14][i], 9), P.SOLUK, 2.0)
 	_yaz("Çalar saat %d" % o.saat_n if dokunmatik else "Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(206, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
-	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(198 if dokunmatik else 206, 80), 11 if dokunmatik else 12, P.SOLUK)
+	var esya := "Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca]
+	var ex := 198 if dokunmatik else 206
+	var eb := 11 if dokunmatik else 12
+	while eb > 9 and yazi.get_string_size(tr(esya), HORIZONTAL_ALIGNMENT_LEFT, -1, eb).x > 378 - ex:   # İngilizcesi uzun: panelden taşmasın
+		eb -= 1
+	_yaz(esya, p + Vector2(ex, 80), eb, P.SOLUK)
 
 func _kenar_oku(sp: Vector2, renk: Color, boy: float) -> void:
 	var ek := size
