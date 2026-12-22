@@ -38,6 +38,8 @@ var _inilti := 2.0
 var _fark_ses := 0.0
 var _menu_kamera := Vector2.ZERO
 
+var dokun: CanvasLayer           # telefon tuşları
+
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(P.GECE_0)
 	yazi = SystemFont.new()
@@ -65,6 +67,12 @@ func _ready() -> void:
 	_ekran.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ekran.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_katman.add_child(_ekran)
+	dokun = preload("res://scripts/oyun/dokunmatik.gd").new()
+	dokun.duzen = _dokun_duzen
+	dokun.durak_yeri = Vector2(0.3, 0.0)
+	dokun.kos_tusu = KEY_SHIFT
+	dokun.fare_gecir = false
+	add_child(dokun)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oto="):
 			oto_mod = a.substr(6)
@@ -349,6 +357,12 @@ func _sure(sn: float) -> String:
 
 # ------------------------------------------------------------------ girdi
 
+## Telefonda ekranda görünecek tuşlar.
+func _dokun_duzen() -> Array:
+	if durum != "oyun" or oto_mod != "" or profil_mod != "":
+		return []
+	return [{"ad": "Ateş", "tus": KEY_J}, {"ad": "Kullan", "tus": KEY_E}, {"ad": "Doldur", "tus": KEY_R}, {"ad": "Silah", "tus": KEY_TAB}, {"ad": "Saat", "tus": KEY_G}, {"ad": "Sargı", "tus": KEY_Q}]
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		_fare = e.position
@@ -388,9 +402,11 @@ func _process(delta: float) -> void:
 		return
 	var fd := fare_dunya()
 	girdiler[0].fare_dunya = fd
-	girdiler[0].fare_var = true
+	girdiler[0].fare_var = not dokun.aktif
+	girdiler[0].dokunmatik = dokun.aktif
+	sahne.dokunmatik_pay(dokun.aktif)
 	_birikim = minf(_birikim + delta, ADIM * 4.0)
-	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN else Vector2(-1, -1)
+	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN and not dokun.aktif else Vector2(-1, -1)
 	var adim_sayisi := 0
 	while _birikim >= ADIM and adim_sayisi < 4:
 		_birikim -= ADIM

@@ -64,10 +64,11 @@ godot --headless --path . --script res://tests/test_cekirdek.gd
 ## Bilinen eksikler
 
 Prototip. İçerik az (üç silah ve levye, dört zombi türü, dört geliştirme); bir koşu botla 2-6 dakika sürüyor.
-Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek oyuncuyla, oyun koluyla ve telefonda denenmedi.
+Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek oyuncuyla, oyun koluyla denenmedi. Telefonda ekran tuşları var; yalnız telefon benzetiminde denendi.
 
 ## Sürüm
 
+- `v0.4.0`: telefon ve tablette ekran tuşları (yön çubuğu, düğmeler, duraklatma).
 - `v0.1.0`: ilk sürüm. Gece şehri, üç pil ve tahliye, üç silah ve levye, üç zombi türü, barikat, sürüler, bir ya da iki kişi aynı ekranda.
 - `v0.3.0`: buz ve gürültü. Tipide donan zombiler, atılan çalar saat, patlayan variller, müzik. Düzeltme: fareyle nişan ve tekerlekle silah değiştirme çalışmıyordu.
 - `v0.2.0`: kış güncellemesi. Vücut ısısı, yakılabilen varil ve sobalar, tipi, pili sırtında taşıyan yağmacı zombi (artık dört pil), şafak saati, daha büyük şehir.

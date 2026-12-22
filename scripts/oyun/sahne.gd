@@ -162,6 +162,13 @@ func kur(d) -> void:
 	kamera.reset_smoothing()
 	kamera.make_current()
 
+## Telefonda harita kenarında oyuncu ekran tuşlarının altında kalmasın: kamera kenarı biraz aşar.
+func dokunmatik_pay(acik: bool) -> void:
+	var p := Vector2i(240, 170) if acik else Vector2i.ZERO
+	kamera.limit_left = -p.x
+	kamera.limit_right = S.W * S.T + p.x
+	kamera.limit_bottom = S.H * S.T + p.y
+
 ## Zemin bir kez bir SubViewport'ta çizilir, parçalara bölünüp doku olarak gösterilir (her kare binlerce
 ## çizim komutunu ve ışık geçişlerini önler).
 func _zemin_pisir(h) -> void:

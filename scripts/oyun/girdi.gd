@@ -6,7 +6,7 @@ const Komut = preload("res://scripts/sim/komut.gd")
 
 const TUSLAR := {
 	1: {"sol": [KEY_A], "sag": [KEY_D], "yukari": [KEY_W], "asagi": [KEY_S], "kos": [KEY_SHIFT], "doldur": [KEY_R],
-		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "ates": [], "sonraki": [KEY_TAB], "firlat": [KEY_G, KEY_F]},
+		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "ates": [KEY_J], "sonraki": [KEY_TAB], "firlat": [KEY_G, KEY_F]},
 	2: {"sol": [KEY_LEFT], "sag": [KEY_RIGHT], "yukari": [KEY_UP], "asagi": [KEY_DOWN], "kos": [KEY_KP_ENTER, KEY_SHIFT],
 		"doldur": [KEY_KP_2, KEY_DELETE], "etk": [KEY_KP_1, KEY_ENTER], "sargi": [KEY_KP_3, KEY_PAGEDOWN],
 		"s1": [], "s2": [], "s3": [], "s4": [], "ates": [KEY_KP_0, KEY_CTRL], "sonraki": [KEY_KP_5, KEY_END], "firlat": [KEY_KP_4, KEY_HOME]},
@@ -18,6 +18,7 @@ var no := 1
 var kol := -1                    # kullanılan oyun kolu
 var fare_dunya := Vector2.ZERO
 var fare_var := false
+var dokunmatik := false          # ekran tuşları: yakındaki zombiye her yönde nişan yardımı
 var kay := 0                     # fare tekerleği
 var _yon := Vector2.RIGHT
 var _onceki := {}
@@ -112,7 +113,7 @@ func _yardim(o, dunya, yon: Vector2) -> Vector2:
 			continue
 		var d: Vector2 = z.p - o.p
 		var l := d.length()
-		if l > en_d or absf(yon.angle_to(d)) > 0.6:
+		if l > en_d or (not dokunmatik and absf(yon.angle_to(d)) > 0.6):
 			continue
 		if not dunya.gorus(o.p, z.p):
 			continue

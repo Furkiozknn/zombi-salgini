@@ -59,3 +59,7 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 
 ## Son yedek
 zombi-salgini_20261219-040606_kis-guncellemesi.zip
+
+## Dokunmatik (v0.4.0, 22.12.2026)
+- `dokunmatik.gd` dokunuşu klavye tuşuna çevirir; düğmeler `ana.gd`/`main.gd` içindeki `_dokun_duzen` ile seçilir. Üretilen tuşlar `ekran_tusu` meta işareti taşır (cihaz no değiştirilirse InputMap eşleşmez).
+- 844x390 ve dik ekran benzetiminde denendi; gerçek telefonda denenmedi.
