@@ -17,11 +17,36 @@ var ses := 1.0
 var taban := 1.0                # oyunun kendi ses kazancı: oyunlar birbirine yakın duyulsun
 var dil := Dil.new()
 
+var kalite := Callable()         # (kademe: int) -> void: oyunun kendi hafifletmesi (0 tam, 1 orta, 2 hafif)
+var kademe := 0
+var _goruntu := "oto"            # oto, net, hafif
+var _surum: String = ProjectSettings.get_setting("application/config/version", "")
+var _goruntu_d: Button
+var _olc_t := -4.0               # hız ölçüm penceresi; açılışın ilk saniyeleri sayılmaz
+var _olc_n := 0
+var _olc_once := 0.0             # kademe düşürülmeden önceki kare hızı
+var _olc_bitti := false
+var _olc_dusuk := 0
+
+var _yigin: VBoxContainer
 var _kutu: HBoxContainer
 var _dil_d: Button
 var _ses_y: Label
 var _pay_d: Button
 var _pay_t := 0.0
+var _oyunda := false
+var _geri_cb: JavaScriptObject   # başvuru tutulmazsa tarayıcı geri çağrısı silinir
+
+## Çizim çözünürlüğü: Godot tuvali devicePixelRatio ile boyutlar. Yavaş aygıtta oran düşürülür, arayüz boyu değişmez.
+const ORAN := """(()=>{if(window.foOran)return;const o=window.foOran={k:0};
+const g=Object.getOwnPropertyDescriptor(window,'devicePixelRatio')?.get,a=()=>g?g.call(window):1;
+Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>Math.min(a(),[2,1.15,0.8][o.k])})})()"""
+
+## Android geri tuşu oyun sırasında sayfayı kapatmaz, oyunu durdurur. Menüde ve durdurulmuşken geri tuşu olağan çalışır.
+const GERI := """(()=>{if(window.foGeri)return;const g=window.foGeri={oyun:false,dok:false,cb:null};
+addEventListener('touchend',()=>{g.dok=true;if(g.oyun&&!(history.state&&history.state.fo))try{history.pushState({fo:1},'')}catch(e){}},{capture:true,passive:true});
+const dur=()=>{if(g.oyun&&g.dok&&g.cb)g.cb()};addEventListener('popstate',dur);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)dur()})})()"""
 
 
 func _init() -> void:
@@ -33,9 +58,26 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_yigin = VBoxContainer.new()
+	_yigin.add_theme_constant_override("separation", 6)
+	add_child(_yigin)
 	_kutu = HBoxContainer.new()
 	_kutu.add_theme_constant_override("separation", 6)
-	add_child(_kutu)
+	_yigin.add_child(_kutu)
+	var alt := HBoxContainer.new()
+	alt.add_theme_constant_override("separation", 10)
+	alt.alignment = BoxContainer.ALIGNMENT_END
+	_yigin.add_child(alt)
+	var sv := Label.new()
+	sv.text = "v" + _surum if _surum != "" else ""
+	sv.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	sv.add_theme_font_size_override("font_size", 15)
+	sv.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	sv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	sv.add_theme_constant_override("outline_size", 5)
+	alt.add_child(sv)
+	if OS.has_feature("web"):
+		_goruntu_d = _dugme("", _goruntu_degis, alt)
 	_dil_d = _dugme("", func() -> void: dil_sec(not ingilizce))
 	_dugme("-", func() -> void: ses_sec(ses - 0.1))
 	_ses_y = Label.new()
@@ -50,10 +92,88 @@ func _ready() -> void:
 	_dugme("+", func() -> void: ses_sec(ses + 0.1))
 	_pay_d = _dugme("", _paylas, self)
 	_pay_d.visible = false
-	_kutu.visible = false
+	_yigin.visible = false
 	var varsayilan := "tr" if OS.get_locale_language() == "tr" else "en"
 	dil_sec(_oku("dil", varsayilan) == "en" or "--dil=en" in OS.get_cmdline_user_args(), false)
 	ses_sec(float(_oku("ses", "1")), false)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(ORAN, true)
+		_goruntu = _oku("goruntu", "oto")
+		var son := _oku(_kademe_adi(), "0")
+		_kademe_sec({"net": 0, "hafif": 2}.get(_goruntu, int(son)))
+		JavaScriptBridge.eval(GERI, true)
+		_geri_cb = JavaScriptBridge.create_callback(_geri)
+		JavaScriptBridge.get_interface("foGeri").cb = _geri_cb
+
+
+## Bulunan kademe oyuna ve sürüme özel saklanır: yeni sürüm hızlandıysa yeniden ölçülür.
+func _kademe_adi() -> String:
+	return "kademe_%d" % hash(str(ProjectSettings.get_setting("application/config/name", "")) + _surum)
+
+
+func _kademe_sec(k: int) -> void:
+	kademe = clampi(k, 0, 2)
+	JavaScriptBridge.eval("foOran.k=%d" % kademe, true)
+	if kalite.is_valid():
+		kalite.call(kademe)
+	_goruntu_yaz()
+
+
+func _goruntu_degis() -> void:
+	_goruntu = {"oto": "net", "net": "hafif", "hafif": "oto"}[_goruntu]
+	_sakla("goruntu", _goruntu)
+	_olc_t = -1.0
+	_olc_n = 0
+	_olc_once = 0.0
+	_olc_bitti = false
+	_olc_dusuk = 0
+	_kademe_sec({"net": 0, "hafif": 2}.get(_goruntu, 0))
+
+
+func _goruntu_yaz() -> void:
+	if _goruntu_d != null:
+		_goruntu_d.text = ("Graphics: " if ingilizce else "Görüntü: ") + ({"oto": "Auto", "net": "Sharp", "hafif": "Light"} if ingilizce else {"oto": "Otomatik", "net": "Net", "hafif": "Hafif"})[_goruntu]
+
+
+## Otomatik: üç saniyelik ortalama iki kez 48 karenin altındaysa çözünürlük bir kademe iner; inmek hız kazandırmadıysa geri alınır.
+func _hiz_olc(dt: float) -> void:
+	if _goruntu != "oto" or _olc_bitti:
+		return
+	if dt > 0.7:                    # sekme arkadaydı ya da yükleme takıldı
+		_olc_t = -1.0
+		_olc_n = 0
+		return
+	_olc_t += dt
+	if _olc_t < 0.0:
+		return
+	_olc_n += 1
+	if _olc_t < 3.0:
+		return
+	var hiz := _olc_n / _olc_t
+	_olc_t = -0.7
+	_olc_n = 0
+	if _olc_once > 0.0 and hiz < _olc_once * 1.07:
+		_olc_bitti = true
+		_kademe_sec(kademe - 1)
+		_sakla(_kademe_adi(), str(kademe))
+		return
+	_olc_once = 0.0
+	_olc_dusuk = _olc_dusuk + 1 if hiz < 48.0 else 0
+	if _olc_dusuk >= 2 and kademe < 2:      # tek yavaş pencere açılış takılması olabilir
+		_olc_dusuk = 1
+		_olc_once = hiz
+		_kademe_sec(kademe + 1)
+		_sakla(_kademe_adi(), str(kademe))
+
+
+func _geri(_a: Array) -> void:
+	for bas in [true, false]:
+		var e := InputEventKey.new()
+		e.set_meta(&"ekran_tusu", true)
+		e.keycode = KEY_ESCAPE
+		e.physical_keycode = KEY_ESCAPE
+		e.pressed = bas
+		Input.parse_input_event(e)
 
 
 ## `-- --dil=en` ile açılırsa kapanırken çevrilmemiş metinleri yazar (çeviri denetimi).
@@ -91,10 +211,16 @@ func _process(dt: float) -> void:
 	var b := get_viewport().get_visible_rect().size
 	# itch.io çerçevesinde sağ alt köşeyi tam ekran düğmesi kaplar: oradaki düğmeler sola kayar.
 	var bos := Vector2(b.x * 0.058, 0) if _cerceve else Vector2.ZERO
-	_kutu.visible = menude.is_valid() and menude.call()
-	if _kutu.visible:
-		_kutu.size = Vector2.ZERO
-		_kutu.position = (b - _kutu.size) * kose + Vector2(14, 14) * (Vector2.ONE - kose * 2.0) - bos * floorf(kose.x * kose.y)
+	if OS.has_feature("web"):
+		_hiz_olc(dt)
+	_yigin.visible = menude.is_valid() and menude.call()
+	if _oyunda == _yigin.visible:
+		_oyunda = not _yigin.visible
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("foGeri.oyun=%s" % str(_oyunda), true)
+	if _yigin.visible:
+		_yigin.size = Vector2.ZERO
+		_yigin.position = (b - _yigin.size) * kose + Vector2(14, 14) * (Vector2.ONE - kose * 2.0) - bos * floorf(kose.x * kose.y)
 	var metin: String = paylas.call() if paylas.is_valid() else ""
 	_pay_d.visible = metin != ""
 	_pay_t = maxf(0.0, _pay_t - dt)
@@ -124,6 +250,7 @@ func dil_sec(en: bool, yaz := true) -> void:
 	TranslationServer.set_locale("en" if en else "tr")
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
 	_dil_d.text = "Türkçe" if en else "English"
+	_goruntu_yaz()
 	_ses_yaz()
 	if yaz:
 		_sakla("dil", "en" if en else "tr")

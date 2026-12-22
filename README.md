@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.6.4`: tablette akıcılık: çizim ve zombi hesabı hafifledi, yavaş aygıtta çözünürlük kendiliğinden iner (Görüntü: Otomatik / Net / Hafif). Harita kenarında oyuncu düğmelerin altında kalmaz, dışarısı ormandır. Dik tutunca uyarı oyunu durdurur ve oyuna girmeyi engellemez, Android geri tuşu duraklatır, menüde sürüm yazar.
 - `v0.6.3`: İngilizcede kalan iki sözcük çevrildi, malzeme satırı panelden taşmıyor.
 - `v0.6.2`: telefonda durum paneli büyük ve okunur; telefonda dokunmatik anlatım ve yerleşim, İngilizce arayüzde kalan Türkçeler, ses düzeyi dengesi.
 - `v0.6.1`: itch.io tam ekran düğmesi sağ alttaki ses ve paylaş düğmelerini örtmüyor.

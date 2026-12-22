@@ -7,6 +7,11 @@ const IZ := &"ekran_tusu"        # ürettiğimiz tuş olaylarının işareti (ci
 const R := 92.0                  # çubuğun yarıçapı
 const YERLER := [Vector2(-118, -118), Vector2(-282, -92), Vector2(-256, -246), Vector2(-104, -290), Vector2(-424, -84), Vector2(-398, -222)]
 
+## Android tarayıcısında tam ekran ve yatay kilit. Tarayıcı bunu yalnız gerçek dokunuş olayının içinde kabul eder,
+## bu yüzden istek oyunun karesinden değil sayfanın `touchend` olayından yapılır. iPhone desteklemez: telefon elle çevrilir.
+const TAM_EKRAN := """(()=>{if(window.foDik)return;window.foDik={acik:false};addEventListener('touchend',async()=>{if(!foDik.acik)return;
+try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}},{capture:true,passive:true})})()"""
+
 var yerler := YERLER             # düğmelerin sağ alt köşeden uzaklığı; oyun kendine göre değiştirebilir
 var cubuk_gizli := Callable()    # () -> bool: çubuğun yerinde bir liste açık, çubuk çizilmez ve dokunuş almaz
 var duzen := Callable()          # () -> Array
@@ -21,6 +26,10 @@ var aktif := false               # tuşlar şu an ekranda
 
 var _dokunuldu := false
 var _yonlendir := true           # dik ekranda "yan çevir" uyarısı
+var _dikti := false              # uyarı şu an açık
+var _durdu := false              # uyarı açılınca oyunu biz durdurduk
+var _yut := false                # uyarıyı kapatan parmak kalkana dek dokunuş oyuna geçmez
+var _uyari_t := 0.0              # dokunuştan sonra ekran hâlâ dikse uyarıyı kaldırma süresi
 var _dugmeler: Array = []        # [{ad, tus, p, r, parmak}]
 var _cubuklar: Array = []        # [{tuslar, merkez, uc, parmak, taban}]
 var _fare_parmak := -1
@@ -36,6 +45,8 @@ func _ready() -> void:
 	_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_c.draw.connect(_ciz)
 	add_child(_c)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(TAM_EKRAN, true)
 
 
 func _boy() -> Vector2:
@@ -47,7 +58,8 @@ func _dik() -> bool:
 	return _yonlendir and b.y > b.x and (_dokunuldu or DisplayServer.is_touchscreen_available()) and DisplayServer.get_name() != "headless"
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_uyari_guncelle(dt)
 	var istenen: Array = duzen.call() if _dokunuldu and duzen.is_valid() and not _dik() else []
 	var acik := not istenen.is_empty()
 	if acik != aktif:
@@ -57,6 +69,28 @@ func _process(_dt: float) -> void:
 	if acik:
 		_yerlestir(istenen)
 	_c.queue_redraw()
+
+
+## Uyarı açıkken oyun durur, kapanınca sürer. Tam ekran olmazsa uyarı kendiliğinden kalkar.
+func _uyari_guncelle(dt: float) -> void:
+	var dik := _dik()
+	if dik and _uyari_t > 0.0:
+		_uyari_t -= dt
+		if _uyari_t <= 0.0:
+			_yonlendir = false
+			dik = false
+	if dik == _dikti:
+		return
+	_dikti = dik
+	_uyari_t = 0.0
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("foDik.acik=%s" % str(dik), true)
+	if dik:
+		_durdu = not get_tree().paused
+		get_tree().paused = true
+	elif _durdu:
+		_durdu = false
+		get_tree().paused = false
 
 
 func _yerlestir(istenen: Array) -> void:
@@ -136,14 +170,15 @@ func _notification(what: int) -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if (_dikti or _yut) and (e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouse):
+		get_viewport().set_input_as_handled()      # dokunuştan türeyen fare tıklaması da menüye geçmez
+		if e is InputEventScreenTouch:
+			_dokunuldu = true
+			_yut = e.pressed
+			if e.pressed and _uyari_t <= 0.0:
+				_uyari_t = 1.5
+		return
 	if e is InputEventScreenTouch:
-		if _dik():
-			get_viewport().set_input_as_handled()
-			if e.pressed:
-				_tam_ekran()
-				_yonlendir = _dokunuldu == false   # ikinci dokunuşta uyarı kalkar
-				_dokunuldu = true
-			return
 		_dokunuldu = true
 		if aktif:
 			get_viewport().set_input_as_handled()
@@ -231,12 +266,6 @@ func _fare(p: Vector2, bas: int) -> void:
 		e.global_position = ekran
 		e.pressed = bas == 1
 		Input.parse_input_event(e)
-
-
-## Android tarayıcısında tam ekran ve yatay kilit; iPhone desteklemez, orada telefon elle çevrilir.
-func _tam_ekran() -> void:
-	if OS.has_feature("web"):
-		JavaScriptBridge.eval("(async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}})()", true)
 
 
 func _ciz() -> void:

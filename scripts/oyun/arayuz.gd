@@ -3,6 +3,7 @@ extends Control
 ## etkileşim ipucu, kısa bildirimler, hasar kenarlığı. Tümü _draw ile, tek yazı tipi.
 
 const S = preload("res://scripts/sim/sabit.gd")
+const Kayit = preload("res://scripts/oyun/kayit.gd")
 const P = preload("res://scripts/oyun/palet.gd")
 
 var dunya
@@ -148,9 +149,11 @@ func _draw() -> void:
 	if _tipi_g > 0.01:
 		draw_rect(Rect2(Vector2.ZERO, ek), Color(P.AYAZ, 0.18 * _tipi_g))
 	var gorunen := int(70 + 190 * _tipi_g)
+	var kar := Kayit.new()              # taneler tek çizimde
 	for i in mini(gorunen, _kar.size()):
 		var k: Array = _kar[i]
-		draw_circle(k[0], k[2] * (1.0 + _tipi_g * 0.5), Color(1, 1, 1, 0.35 + 0.35 * _tipi_g))
+		kar.draw_circle(k[0], k[2] * (1.0 + _tipi_g * 0.5), Color(1, 1, 1, 0.35 + 0.35 * _tipi_g))
+	kar.bas(self)
 	# hasar / düşük can kenarlığı
 	for o in dunya.oyuncular:
 		var dusuk: float = 1.0 - clampf(o.can / (o.can_max * 0.35), 0.0, 1.0) if o.ayakta() else 0.0

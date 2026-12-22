@@ -244,6 +244,7 @@ func gorus(a: Vector2, b: Vector2) -> bool:
 
 func _coz(p: Vector2, r: float) -> Vector2:
 	for it in 2:
+		var once := p
 		var x0 := int(floor((p.x - r) / S.T))
 		var x1 := int(floor((p.x + r) / S.T))
 		var y0 := int(floor((p.y - r) / S.T))
@@ -260,6 +261,8 @@ func _coz(p: Vector2, r: float) -> Vector2:
 						p += d / l * (r - l)
 					else:
 						p.y -= r
+		if p == once:
+			break                    # duvara değmedi: ikinci tur aynı sonucu verir
 	return p
 
 func ayakta_oyuncular() -> Array:
@@ -1019,7 +1022,7 @@ func _al(o: Oyuncu, y: Dictionary) -> void:
 func _izgara_kur() -> void:
 	_izgara.clear()
 	for z: Zombi in zombiler:
-		var k := Vector2i(int(z.p.x / 48.0), int(z.p.y / 48.0))
+		var k := int(z.p.y / 48.0) * 4096 + int(z.p.x / 48.0)
 		if _izgara.has(k):
 			_izgara[k].append(z)
 		else:
@@ -1184,13 +1187,14 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 					_olay({"t": "barikat_kirildi", "p": harita.merkez(c)})
 	# ayrışma
 	var ayr := Vector2.ZERO
-	var k := Vector2i(int(z.p.x / 48.0), int(z.p.y / 48.0))
-	for yy in range(k.y - 1, k.y + 2):
-		for xx in range(k.x - 1, k.x + 2):
-			var liste = _izgara.get(Vector2i(xx, yy))
-			if liste == null:
+	var k := int(z.p.y / 48.0) * 4096 + int(z.p.x / 48.0)
+	for yy in 3:
+		var sira := k + (yy - 1) * 4096
+		for xx in 3:
+			var anahtar := sira + xx - 1
+			if not _izgara.has(anahtar):
 				continue
-			for b: Zombi in liste:
+			for b: Zombi in _izgara[anahtar]:
 				if b == z:
 					continue
 				var dd: Vector2 = z.p - b.p
