@@ -6,10 +6,10 @@ const Komut = preload("res://scripts/sim/komut.gd")
 
 const TUSLAR := {
 	1: {"sol": [KEY_A], "sag": [KEY_D], "yukari": [KEY_W], "asagi": [KEY_S], "kos": [KEY_SHIFT], "doldur": [KEY_R],
-		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "ates": [KEY_J], "sonraki": [KEY_TAB], "firlat": [KEY_G, KEY_F]},
+		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "s5": [KEY_5], "ates": [KEY_J], "sonraki": [KEY_TAB], "firlat": [KEY_G, KEY_F]},
 	2: {"sol": [KEY_LEFT], "sag": [KEY_RIGHT], "yukari": [KEY_UP], "asagi": [KEY_DOWN], "kos": [KEY_KP_ENTER, KEY_SHIFT],
 		"doldur": [KEY_KP_2, KEY_DELETE], "etk": [KEY_KP_1, KEY_ENTER], "sargi": [KEY_KP_3, KEY_PAGEDOWN],
-		"s1": [], "s2": [], "s3": [], "s4": [], "ates": [KEY_KP_0, KEY_CTRL], "sonraki": [KEY_KP_5, KEY_END], "firlat": [KEY_KP_4, KEY_HOME]},
+		"s1": [], "s2": [], "s3": [], "s4": [], "s5": [], "ates": [KEY_KP_0, KEY_CTRL], "sonraki": [KEY_KP_5, KEY_END], "firlat": [KEY_KP_4, KEY_HOME]},
 }
 const KOL := {"ates": JOY_BUTTON_RIGHT_SHOULDER, "etk": JOY_BUTTON_A, "doldur": JOY_BUTTON_X, "sonraki": JOY_BUTTON_Y,
 	"sargi": JOY_BUTTON_B, "kos": JOY_BUTTON_LEFT_SHOULDER, "firlat": JOY_BUTTON_DPAD_UP}
@@ -94,7 +94,7 @@ func komut(o, dunya) -> Komut:
 	k.kos = _b("kos") or _kol_b("kos")
 	k.sargi = _yeni("sargi", _b("sargi") or _kol_b("sargi"))
 	k.firlat = _yeni("firlat", _b("firlat") or _kol_b("firlat"))
-	for i in 4:
+	for i in 5:
 		if _yeni("s%d" % (i + 1), _b("s%d" % (i + 1))) and no == 1:
 			k.silah = i
 	if _yeni("sonraki", _b("sonraki") or _kol_b("sonraki")):

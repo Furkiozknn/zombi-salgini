@@ -28,6 +28,10 @@ func _init() -> void:
 	_buz_testi()
 	_saat_testi()
 	_varil_testi()
+	_karakter_testi()
+	_kart_testi()
+	_yay_testi()
+	_yeni_zombi_testi()
 	_fare_testi()
 	_hiz_testi()
 	print("SONUC: %d gecti, %d kaldi" % [gecti, kaldi])
@@ -478,3 +482,126 @@ func _yagmaci_testi() -> void:
 		if y["tur"] == "pil":
 			pil = true
 	bekle(pil and d.yagmaci() == null, "yagmaci olunce pil duser")
+
+func _karakter_testi() -> void:
+	var d := Dunya.new(3, 2, ["hemsire", "kurye"])
+	var a = d.oyuncular[0]
+	bekle(a.sargi_n == 3 and d.oyuncular[1].can_max == 80.0, "karakter baslangici")
+	a.can = 10.0
+	a.sargi_sure = 0.01
+	d.adim(1.0 / 60.0, [Komut.new(), Komut.new()])
+	bekle(a.can >= 10.0 + S.SARGI_CAN + 19.0, "hemsire sargisi guclu", str(a.can))
+	bekle(d.dayan_max(d.oyuncular[1]) > d.dayan_max(a), "kurye uzun kosar")
+	var y: Vector2 = d.oyuncular[1].p
+	d.oyuncular[1].dustu = true
+	a.p = y + Vector2(20, 0)
+	bekle(is_equal_approx(d.etkilesim_hedefi(a)["sure"], S.KALDIRMA_SURE * 0.5), "hemsire hizli kaldirir")
+	var m := Dunya.new(3, 1, ["marangoz"])
+	bekle(m.oyuncular[0].tahta == 3, "marangoz tahtayla baslar")
+	bekle(Dunya.new(3).oyuncular[0].karakter == "bekci", "karaktersiz kurulum eskisi gibi")
+
+func _kart_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	d.yerler.append({"p": o.p, "tur": "pil", "n": 1})
+	d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(d.kart_hak == 1 and d.kart_secenek.size() == 3, "pil kart hakki verir")
+	var id: String = d.kart_secenek[1]["id"]
+	bekle(not d.kart_sec(7) and d.kart_sec(1) and d.kartlar.has(id) and d.kart_hak == 0, "kart secilir")
+	d.kart_hak = 3
+	d._kart_hazirla()
+	bekle(not d.kart_secenek.any(func(k): return k["id"] == id), "alinan kart yeniden cikmaz")
+	while d.kart_hak > 0 and d.kart_sec(0):
+		pass
+	bekle(d.kartlar.size() == 4, "dort pilde dort farkli kart", str(d.kartlar.size()))
+	# son nefes
+	var e := _bos_dunya()
+	e.kartlar["son_nefes"] = true
+	e.hasar_al(e.oyuncular[0], 500.0, Vector2.ZERO)
+	bekle(e.oyuncular[0].ayakta() and e.oyuncular[0].can == S.SON_NEFES_CAN, "son nefes kurtarir")
+	e.hasar_al(e.oyuncular[0], 500.0, Vector2.ZERO)
+	bekle(e.oyuncular[0].olu, "son nefes bir kez")
+	# delici mermi, sicak kan
+	var f := _bos_dunya()
+	f.kartlar = {"delici": true, "sicak_kan": true}
+	var g = f.oyuncular[0]
+	g.p = _genis_yer(f)
+	g.yon = Vector2.RIGHT
+	g.isi = 50.0
+	var z1 = f._zombi_ekle(g.p + Vector2(90, 0), 0, 0)
+	var z2 = f._zombi_ekle(g.p + Vector2(130, 0), 0, 0)
+	z1.can = 1.0
+	f._ates(g)
+	bekle(not f.zombiler.has(z1) and z2.can < 5.0, "delici mermi arkadakine girer", str(z2.can))
+	bekle(g.isi > 52.0, "sicak kan isitir")
+	# saatli bomba
+	var h := _bos_dunya()
+	h.kartlar["saatli_bomba"] = true
+	var hp: Vector2 = _genis_yer(h)
+	var z3 = h._zombi_ekle(hp + Vector2(30, 0), 0, 0)
+	h.saatler.append({"p": hp, "kalan": 0.01, "ses": 9.0})
+	h._saatler_adim(0.05)
+	bekle(not h.zombiler.has(z3) and h.saatler.is_empty(), "saatli bomba patlar")
+
+func _yay_testi() -> void:
+	var eksik := 0
+	for t in range(1, 21):
+		var w := Dunya.new(t)
+		var n := 0
+		for k in w.kaplar:
+			for es in k["esya"]:
+				if es["tur"] == "silah" and es["n"] == S.YAY:
+					n += 1
+		if n != 1:
+			eksik += 1
+	bekle(eksik == 0, "her sehirde bir yay", str(eksik))
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	o.p = _genis_yer(d)
+	d.yerler.append({"p": o.p, "tur": "silah", "n": S.YAY})
+	d.yerler.append({"p": o.p, "tur": "ok", "n": 10})
+	d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(o.silah == S.YAY and o.yedek["ok"] == 10, "yay ve ok alinir")
+	var z = d._zombi_ekle(o.p + Vector2(200, 0), 0, 0)
+	var uyur = d._zombi_ekle(o.p + Vector2(0, 600), 0, 0)
+	o.bekleme = 0.0
+	d.adim(1.0 / 60.0, [_komut(Vector2.RIGHT, true)])
+	bekle(not d.zombiler.has(z), "ok yuruyeni tek atista indirir")
+	bekle(uyur.durum == 0, "yay uzaktakini uyandirmaz")
+	for i in 70:
+		d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(o.sarjor[S.YAY] == 1 and o.yedek["ok"] == 9, "yay kendiliginden dolar", "%d %d" % [o.sarjor[S.YAY], o.yedek["ok"]])
+
+func _yeni_zombi_testi() -> void:
+	var sayi := {}
+	for t in range(1, 11):
+		for z in Dunya.new(t).zombiler:
+			sayi[z.tur] = sayi.get(z.tur, 0) + 1
+	bekle(sayi.get(S.CIGIRTKAN, 0) > 5 and sayi.get(S.AYAZ, 0) > 5, "yeni zombiler sehirde var", str(sayi))
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	o.p = _genis_yer(d)
+	var c = d._zombi_ekle(o.p + Vector2(230, 0), S.CIGIRTKAN, 2)
+	var y = d._zombi_ekle(o.p + Vector2(300, 60), 0, 0)
+	y.gez = Vector2.ZERO
+	var bagirdi := false
+	for i in 200:
+		d.adim(1.0 / 60.0, [Komut.new()])
+		bagirdi = bagirdi or d.olaylar.any(func(e): return e["t"] == "ciglik")
+	bekle(bagirdi, "cigirtkan bagirir")
+	bekle(y.durum != 0, "ciglik cevredekini ceker")
+	# bağırmadan indirilirse çığlık yok
+	d.olaylar.clear()
+	c.ciglik_bekle = 0.0
+	c.ciglik = 1.0
+	d._zombi_vur(c, 99.0, Vector2.RIGHT, o)
+	for i in 90:
+		d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(not d.olaylar.any(func(e): return e["t"] == "ciglik"), "inen cigirtkan bagirmaz")
+	var a := _bos_dunya()
+	var p = a.oyuncular[0]
+	p.isi = 80.0
+	var ay = a._zombi_ekle(p.p + Vector2(60, 0), S.AYAZ, 2)
+	var yan = a._zombi_ekle(p.p + Vector2(90, 0), 0, 0)
+	a._zombi_vur(ay, 99.0, Vector2.RIGHT, p)
+	bekle(is_equal_approx(p.isi, 80.0 - S.AYAZ_ISI) and yan.donuk, "ayaz patlayinca usutur ve dondurur")

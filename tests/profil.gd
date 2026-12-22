@@ -8,6 +8,7 @@ const Bot = preload("res://scripts/bot.gd")
 
 const DT := 1.0 / 30.0
 const SINIR := 1200.0
+var karakter := "bekci"
 var _dosya: FileAccess
 
 const PROFILLER := {
@@ -35,6 +36,8 @@ func _init() -> void:
 			tohumlar = []
 			for t in a.substr(8).split(","):
 				tohumlar.append(int(t))
+		elif a.begins_with("--karakter="):
+			karakter = a.substr(11)
 		elif a.begins_with("--profil="):
 			secili = a.substr(9)
 	for ad in PROFILLER:
@@ -58,7 +61,7 @@ func _sure(s: float) -> String:
 	return "%d:%02d" % [int(s) / 60, int(s) % 60]
 
 func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
-	var d = Dunya.new(t, pr["kisi"])
+	var d = Dunya.new(t, pr["kisi"], [karakter, karakter])
 	var botlar := []
 	for i in pr["kisi"]:
 		var ayar: Dictionary = pr["ayar"].duplicate()
@@ -116,6 +119,8 @@ func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
 			if e["t"] == "dustu":
 				dusme += 1
 		d.olaylar.clear()
+		while d.kart_hak > 0 and d.kart_sec(0):
+			pass
 		if d.tezgah_acik >= 0:
 			var o = d.oyuncular[d.tezgah_acik - 1]
 			for g in S.GELISTIRMELER:
@@ -135,7 +140,7 @@ func _kos(ad: String, pr: Dictionary, t: int) -> Dictionary:
 		# cephane
 		var o0 = d.oyuncular[0]
 		var toplam := 0
-		for s in [1, 2, 3]:
+		for s in [1, 2, 3, 4]:
 			if o0.silahlar[s]:
 				toplam += o0.sarjor[s] + o0.yedek[S.SILAHLAR[s]["mermi"]]
 		en_az = mini(en_az, toplam)

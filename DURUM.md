@@ -67,3 +67,8 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 ## Dil, ses, paylaşma (v0.5.0, 22.12.2026)
 - dokunmatik.gd ile aynı klasördeki `ortak.gd`, `dil.gd`, `ceviri.gd`. Kodda Türkçe metin anahtardır; yeni metin ekleyince `ceviri` tablosuna İngilizcesi de eklenir (`#` sayı, `{}` herhangi metin, sıra aynı kalmalı).
 - Çevrilmemiş metinler: `godot --path . -- --dil=en` kapanırken `EKSIK` satırı yazar.
+
+## Karakter, kart, yay, yeni zombiler (v0.6.0, 22.12.2026)
+- `S.KARAKTERLER` (Bekçi, Hemşire, Marangoz, Kurye), `S.KARTLAR` (10). Kart seçince 25 can, 25 ısı, 8 tabanca mermisi.
+- Yay (5): sessiz, ok yerden alınır. Çığırtkan bağırınca çevredekiler koşar; Ayaz ölünce üşütür, zombileri dondurur.
+- Denge botla (sıradan, 6 şehir): 2/6 kurtuluş, 6:45; aynı şehirlerde eski sürüm 3/6, 7:39.

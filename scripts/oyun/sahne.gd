@@ -264,8 +264,8 @@ func olay(e: Dictionary) -> void:
 				_kivilcim(son, 3, P.FENER)
 			var pa: PointLight2D = _parlamalar[e["o"] - 1]
 			pa.position = e["p"]
-			pa.energy = 1.6 if e["s"] == 2 else 1.1
-			var guc: float = [0.0, 2.5, 6.0, 1.8][e["s"]]
+			pa.energy = 1.6 if e["s"] == 2 else (0.0 if e["s"] == S.YAY else 1.1)
+			var guc: float = [0.0, 2.5, 6.0, 1.8, 0.6][e["s"]]
 			_tepme += -(e["yon"] as Vector2) * guc
 			_sarsinti = maxf(_sarsinti, guc * 0.6)
 			_leke_liste.append({"p": (e["p"] as Vector2) + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-14, 14)), "r": 1.6, "a": _rng.randf() * TAU, "renk": P.FENER.darkened(0.45), "tur": 1})
@@ -299,6 +299,17 @@ func olay(e: Dictionary) -> void:
 		"buz_kirildi":
 			_sarsinti = maxf(_sarsinti, 2.0)
 			_kivilcim(e["p"], 22, P.AYAZ)
+		"ciglik":
+			_sarsinti = maxf(_sarsinti, 5.0)
+			for k in 3:
+				_parcacik.append({"p": e["p"], "v": Vector2.ZERO, "t": -0.12 * k, "omur": 0.4, "renk": P.CIGIRTKAN, "r": 70.0 + 50.0 * k, "halka": true})
+		"ayaz_patladi":
+			_sarsinti = maxf(_sarsinti, 5.0)
+			_kivilcim(e["p"], 30, P.AYAZ)
+			_parcacik.append({"p": e["p"], "v": Vector2.ZERO, "t": 0.0, "omur": 0.45, "renk": P.AYAZ, "r": S.AYAZ_R, "halka": true})
+		"son_nefes":
+			_sarsinti = maxf(_sarsinti, 9.0)
+			_parcacik.append({"p": e["p"], "v": Vector2.ZERO, "t": 0.0, "omur": 0.35, "renk": Color(P.FENER, 0.5), "r": 150.0})
 		"buz_tuttu", "buz_cozuldu":
 			_kivilcim(e["p"], 7, P.AYAZ)
 		"yakti":
@@ -523,9 +534,14 @@ func _varliklari_ciz(kim: Node2D) -> void:
 		c.draw_line(iz["a"] + d * 0.15, iz["b"], Color(P.FENER, a2 * 0.55), 2.0)
 		c.draw_line(iz["a"] + d * 0.5, iz["b"], Color(1, 1, 1, a2 * 0.8), 1.0)
 	for pc in _parcacik:
+		if pc["t"] < 0.0:
+			continue
 		var k2: float = 1.0 - pc["t"] / pc["omur"]
 		if pc.has("yay"):
 			c.draw_arc(pc["p"] - Vector2.from_angle(pc["yay"]) * 30.0, 30.0, pc["yay"] - 0.8, pc["yay"] + 0.8, 10, Color(P.KUM, k2 * 0.7), 3.0)
+		elif pc.has("halka"):    # dışa yayılan ince halka
+			c.draw_circle(pc["p"], pc["r"] * (1.0 - k2 * 0.8), Color(pc["renk"], k2 * 0.1))
+			c.draw_arc(pc["p"], pc["r"] * (1.0 - k2 * 0.8), 0, TAU, 40, Color(pc["renk"], k2 * 0.7), 3.0)
 		else:
 			c.draw_circle(pc["p"], pc["r"] * (0.5 + 0.5 * k2), Color(pc["renk"], k2))
 	# helikopter
@@ -549,6 +565,11 @@ func _esya_ciz(c: Node2D, p: Vector2, tur: String, n: int) -> void:
 		"tufek":
 			c.draw_rect(Rect2(p - Vector2(5, 8), Vector2(10, 16)), Color("#3d4636"))
 			c.draw_rect(Rect2(p - Vector2(3, 10), Vector2(6, 4)), P.FENER.darkened(0.3))
+		"ok":
+			for i in mini(n, 3):
+				var kay := Vector2(-3 + i * 4, i * 2)
+				c.draw_line(p + kay + Vector2(-8, 6), p + kay + Vector2(7, -7), Color("#9a8261"), 2.0)
+				c.draw_line(p + kay + Vector2(-8, 6), p + kay + Vector2(-5, 3), P.KUM, 3.0)
 		"sargi":
 			c.draw_circle(p, 6.0, P.KUM)
 			c.draw_circle(p, 2.5, P.KUM.darkened(0.3))
@@ -569,9 +590,22 @@ func _esya_ciz(c: Node2D, p: Vector2, tur: String, n: int) -> void:
 		"silah":
 			var uz := 26.0 if n == 3 else 22.0
 			c.draw_circle(p, 16.0, Color(P.FENER, 0.08 + 0.1 * nab))
+			if n == S.YAY:
+				_yay_ciz(c, p, Vector2.RIGHT, true)
+				return
 			c.draw_line(p - Vector2(uz * 0.5, 0), p + Vector2(uz * 0.5, 0), Color("#2b2f33"), 5.0)
 			c.draw_line(p - Vector2(uz * 0.5, 0), p - Vector2(uz * 0.2, 0), Color("#5a4632"), 6.0)
 			c.draw_line(p - Vector2(uz * 0.5, -2), p + Vector2(uz * 0.5, -2), Color(P.SOLUK, 0.6), 1.0)
+
+func _yay_ciz(c: Node2D, p: Vector2, yon: Vector2, dolu: bool) -> void:
+	var yan := yon.orthogonal()
+	var uc := p + yon * 8.0
+	c.draw_line(p - yon * 9.0, p + yon * 12.0, Color("#5a4632"), 4.0)
+	c.draw_polyline([uc + yan * 13.0 - yon * 7.0, uc + yan * 6.0, uc - yan * 6.0, uc - yan * 13.0 - yon * 7.0], Color("#7d6a52"), 3.0)
+	var kiris := p - yon * 5.0 if dolu else p + yon * 1.0
+	c.draw_polyline([uc + yan * 13.0 - yon * 7.0, kiris, uc - yan * 13.0 - yon * 7.0], Color(P.KUM, 0.8), 1.0)
+	if dolu:
+		c.draw_line(kiris, p + yon * 16.0, P.KUM, 1.6)
 
 func _saat_ciz(c: Node2D, p: Vector2) -> void:
 	for s in [-1.0, 1.0]:
@@ -590,13 +624,24 @@ func _zombi_ciz(c: Node2D, z) -> void:
 	elif z.gez != Vector2.ZERO:
 		yon = z.gez
 	var sal := sin(z.adim * 0.12) * 0.35
-	var cilt: Color = [P.ZOMBI_CILT, P.KOSUCU_CILT, P.IRI_CILT, P.YAGMACI_CILT][z.tur]
+	var cilt: Color = [P.ZOMBI_CILT, P.KOSUCU_CILT, P.IRI_CILT, P.YAGMACI_CILT, P.CIGIRTKAN, P.AYAZ][z.tur]
 	if z.tur == S.YAGMACI:
 		# sırt çantası ve içindeki pilin ışığı
 		var arka: Vector2 = z.p - yon * r * 0.7
 		c.draw_rect(Rect2(arka - Vector2(8, 8), Vector2(16, 16)), Color("#3d3428"))
 		c.draw_circle(arka, 3.0, P.FENER if fmod(_zaman, 1.2) < 0.6 else P.FENER.darkened(0.5))
 	c.draw_circle(z.p + Vector2(2, 4), r * 1.05, Color(0, 0, 0, 0.35))
+	if z.tur == S.AYAZ:              # sırtından buz dikenleri çıkar, çevresi soğuk ışır
+		c.draw_circle(z.p, r + 9.0, Color(P.AYAZ, 0.10 + 0.05 * sin(_zaman * 3.0 + z.id)))
+		for k in 7:
+			var by: Vector2 = (-yon).rotated((k - 3) * 0.42)
+			var bo: Vector2 = by.orthogonal() * 3.0
+			c.draw_colored_polygon([z.p + by * r * 0.8 + bo, z.p + by * (r + 7.0 + 3.0 * (k % 2)), z.p + by * r * 0.8 - bo], Color(P.AYAZ, 0.85))
+	if z.ciglik > 0.0:               # bağırmaya hazırlanıyor: daralan halka
+		var ho: float = z.ciglik / S.CIGLIK_HAZIR
+		c.draw_arc(z.p, r + 6.0 + 26.0 * ho, 0, TAU, 32, Color(P.CIGIRTKAN, 0.9), 2.5)
+	elif z.ofke > 0.0:
+		c.draw_arc(z.p, r + 3.0, 0, TAU, 16, Color(P.ALARM, 0.6), 1.5)
 	# kollar (öne uzanır)
 	var yan := yon.orthogonal()
 	var kol := r * (1.25 if z.tur == 1 else 1.0)
@@ -608,7 +653,7 @@ func _zombi_ciz(c: Node2D, z) -> void:
 	c.draw_circle(z.p, r, P.ZOMBI)
 	c.draw_arc(z.p, r - 1.0, yon.angle() - 1.2, yon.angle() + 1.2, 10, Color(cilt, 0.35), 2.0)
 	c.draw_circle(z.p + yon * r * 0.35, r * 0.52, cilt)
-	c.draw_circle(z.p + yon * r * 0.45 + yan * r * 0.12, r * 0.12, Color(0, 0, 0, 0.6))
+	c.draw_circle(z.p + yon * r * 0.45 + yan * r * 0.12, r * (0.12 if z.tur != S.CIGIRTKAN else 0.3), Color(0, 0, 0, 0.6))
 	if z.donuk:
 		# buz kabuğu: çözülürken çatlaklar büyür, kabuk titrer
 		var tit: Vector2 = Vector2(sin(_zaman * 50.0), 0) * z.coz * 1.6
@@ -635,11 +680,13 @@ func _oyuncu_ciz(c: Node2D, o) -> void:
 	var yon: Vector2 = o.yon
 	var yan := yon.orthogonal()
 	# silah
-	var uz: float = [10.0, 18.0, 24.0, 28.0][o.silah]
+	var uz: float = [10.0, 18.0, 24.0, 28.0, 20.0][o.silah]
 	var el: Vector2 = o.p + yon * 8.0 + yan * 4.0
 	if o.silah == 0:
 		var sal: float = 0.0 if o.bekleme <= 0.0 else (o.bekleme / 0.42) * 1.6 - 0.8
 		c.draw_line(el, el + yon.rotated(-sal) * 22.0, Color("#545b62"), 4.0)
+	elif o.silah == S.YAY:
+		_yay_ciz(c, el + yon * 6.0, yon, o.sarjor[S.YAY] > 0)
 	else:
 		c.draw_line(el - yon * 4.0, el + yon * uz, Color("#1b1f23"), 5.0 if o.silah != 1 else 4.0)
 		c.draw_line(el - yon * 4.0, el + yon * uz, Color(P.SOLUK, 0.5), 1.0)

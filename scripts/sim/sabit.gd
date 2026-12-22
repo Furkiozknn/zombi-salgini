@@ -41,8 +41,12 @@ const SILAHLAR := [
 		"sarjor": 6, "doldurma": 0.45, "dagilim": 0.2, "sacma": 7, "otomatik": false, "tepme": 0.16, "mermi": "fisek"},
 	{"ad": "Tüfek", "hasar": 2.6, "menzil": 920.0, "aci": 0.0, "bekleme": 0.1, "itme": 90.0, "gurultu": 760.0,
 		"sarjor": 30, "doldurma": 1.8, "dagilim": 0.05, "sacma": 1, "otomatik": true, "tepme": 0.035, "mermi": "tufek"},
+	{"ad": "Yay", "hasar": 6.5, "menzil": 640.0, "aci": 0.0, "bekleme": 0.3, "itme": 60.0, "gurultu": 45.0,
+		"sarjor": 1, "doldurma": 0.85, "dagilim": 0.012, "sacma": 1, "otomatik": false, "tepme": 0.0, "mermi": "ok"},
 ]
-const TEK_TEK_DOLDUR := [false, false, true, false]   # pompalı fişek fişek dolar
+const YAY := 4                   # sessiz; saplanan okların çoğu yerden geri alınır
+const OK_GERI := 0.65
+const TEK_TEK_DOLDUR := [false, false, true, false, false]   # pompalı fişek fişek dolar
 
 # zombiler: 0 yürüyen, 1 koşucu, 2 iri
 const ZOMBILER := [
@@ -50,7 +54,22 @@ const ZOMBILER := [
 	{"ad": "Koşucu", "can": 2.5, "hiz": 168.0, "r": 11.0, "hasar": 5.0, "bekleme": 0.7, "itme_dir": 1.2, "barikat": 0.6},
 	{"ad": "İri", "can": 24.0, "hiz": 50.0, "r": 17.0, "hasar": 16.0, "bekleme": 1.2, "itme_dir": 0.25, "barikat": 4.0},
 	{"ad": "Yağmacı", "can": 14.0, "hiz": 92.0, "r": 13.0, "hasar": 9.0, "bekleme": 0.8, "itme_dir": 0.6, "barikat": 1.5},
+	{"ad": "Çığırtkan", "can": 4.0, "hiz": 78.0, "r": 11.0, "hasar": 4.0, "bekleme": 0.9, "itme_dir": 1.1, "barikat": 0.6},
+	{"ad": "Ayaz", "can": 10.0, "hiz": 56.0, "r": 15.0, "hasar": 8.0, "bekleme": 1.0, "itme_dir": 0.5, "barikat": 1.5},
 ]
+const KART_CAN := 25.0           # kart seçince toparlanma
+const KART_ISI := 25.0
+const KART_MERMI := 8
+const CIGIRTKAN := 4             # seni görünce durup bağırır: çevredeki zombiler koşarak gelir. Bağırmadan indir.
+const CIGLIK_HAZIR := 1.3
+const CIGLIK_MESAFE := 340.0
+const CIGLIK_R := 480.0
+const CIGLIK_ARALIK := 10.0
+const OFKE_SURE := 3.5           # çığlığı duyan zombinin hızlı kaldığı süre
+const OFKE_HIZ := 1.25
+const AYAZ := 5                  # ölünce soğuk patlar: yakındaki oyuncu üşür, zombiler donar
+const AYAZ_R := 105.0
+const AYAZ_ISI := 28.0
 const YAGMACI := 3               # pili senden önce bulmuş, sırtında taşıyan zombi
 const KOKU := 150.0              # bu yakınlıkta zombi oyuncuyu görmeden fark eder
 const GORUS := 430.0             # görüş hattı varsa fark etme mesafesi
@@ -117,6 +136,30 @@ const GELISTIRMELER := [
 	{"id": "can", "ad": "Kalın mont", "acik": "+25 en çok can, canı doldurur"},
 	{"id": "sessiz", "ad": "Yumuşak taban", "acik": "Koşarken ses çıkmaz, dayanıklılık +%50"},
 ]
+
+# karakterler: hepsi baştan açık, oynayışı değiştirir
+const KARAKTERLER := [
+	{"id": "bekci", "ad": "Bekçi", "acik": "Dengeli: tabanca, 18 mermi, 1 sargı"},
+	{"id": "hemsire", "ad": "Hemşire", "acik": "3 sargı, sargısı +55 can, arkadaşını iki kat hızlı kaldırır; mermisi az"},
+	{"id": "marangoz", "ad": "Marangoz", "acik": "3 tahta, iki kat sağlam barikat, güçlü levye; mermisi çok az"},
+	{"id": "kurye", "ad": "Kurye", "acik": "Daha hızlı ve uzun koşar; en çok 80 can"},
+]
+# kartlar: ekip her telsiz pilinde üç karttan birini seçer, etkisi koşu boyunca sürer
+const KARTLAR := [
+	{"id": "delici", "ad": "Delici mermi", "acik": "Mermi ve ok ilk zombiyi delip arkadakine de girer"},
+	{"id": "sicak_kan", "ad": "Sıcak kan", "acik": "İndirdiğin her zombi seni biraz ısıtır"},
+	{"id": "ayaz_levye", "ad": "Ayaz levye", "acik": "Levye vuruşu zombiyi dondurabilir; ikinci vuruş kırar"},
+	{"id": "saatli_bomba", "ad": "Saatli bomba", "acik": "Çalar saatler susarken patlar; bir saat hemen verilir"},
+	{"id": "derin_cep", "ad": "Derin cep", "acik": "Aradığın her dolaptan fazladan 5 tabanca mermisi çıkar"},
+	{"id": "son_nefes", "ad": "Son nefes", "acik": "Bir kez, ölecekken 35 canla ayakta kalır ve çevreni itersin"},
+	{"id": "eli_cabuk", "ad": "Eli çabuk", "acik": "Arama, barikat ve ateş yakma iki kat hızlı"},
+	{"id": "kar_derisi", "ad": "Kar derisi", "acik": "Vücut ısın yarı hızda düşer"},
+	{"id": "keskin", "ad": "Keskin göz", "acik": "Mermiler iki kat az dağılır, %20 fazla vurur"},
+	{"id": "av_soluk", "ad": "Av soluğu", "acik": "Zombi indirince koşu gücün dolar"},
+]
+const SON_NEFES_CAN := 35.0
+const BOMBA_R := 110.0
+const BOMBA_HASAR := 13.0
 
 static func kati(t: int) -> bool:
 	return t == DUVAR or t == ARABA or t == AGAC

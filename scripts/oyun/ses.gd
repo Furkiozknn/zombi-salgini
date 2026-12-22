@@ -41,6 +41,8 @@ func _ready() -> void:
 	sesler["sargi"] = _hisirti(0.5, 0.18, false)
 	sesler["tus"] = _tik(1200.0, 0.02, 0.3)
 	sesler["saat"] = _zil(0.45)
+	sesler["yay"] = _hisirti(0.12, 0.4, false)
+	sesler["ciglik"] = _inilti(1.0, 430.0)
 	sesler["buz"] = _hisirti(0.28, 0.6, false)
 	sesler["patladi"] = _patlama(0.9, 1.0, 55.0, 0.18)
 	var dongu_m: AudioStreamOggVorbis = MUZIK

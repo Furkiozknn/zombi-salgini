@@ -28,7 +28,9 @@ on one screen. Made with Godot 4.
 - Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Mermi sınırlıdır.
 - Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur.
 - Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al (büyük şarjör, hızlı doldurma, kalın mont, sessiz adım).
-- Sürü gelmeden önce uyarılırsın. Üç silah ve levye, dört zombi türü var.
+- Sürü gelmeden önce uyarılırsın. Üç silah, sessiz yay ve levye, altı zombi türü var.
+- Dört karakterden birini seç; her telsiz pilinde ekip üç karttan birini alır, etkisi koşu boyunca sürer.
+- Çığırtkan seni görünce bağırır ve çevredekiler koşar: bağırmadan indir. Ayaz ölünce soğuk patlar.
 - İki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır.
 
 ## Kontroller
@@ -43,7 +45,7 @@ on one screen. Made with Godot 4.
 | Doldur | R | Delete ya da Num 2 |
 | Sargı | Q | Page Down ya da Num 3 |
 | Çalar saat at | G, F ya da sağ tık | Home ya da Num 4 |
-| Silah değiştir | 1-4 ya da tekerlek | End ya da Num 5 |
+| Silah değiştir | 1-5 ya da tekerlek | End ya da Num 5 |
 
 Esc ya da P duraklatır. Oyun kolu da desteklenir (gerçek kolla denenmedi).
 
@@ -65,11 +67,12 @@ godot --headless --path . --script res://tests/test_cekirdek.gd
 
 ## Bilinen eksikler
 
-Prototip. İçerik az (üç silah ve levye, dört zombi türü, dört geliştirme); bir koşu botla 2-6 dakika sürüyor.
-Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek oyuncuyla, oyun koluyla denenmedi. Telefonda ekran tuşları var; yalnız telefon benzetiminde denendi.
+Prototip. İçerik az (dört silah ve levye, altı zombi türü, on kart, dört geliştirme); bir koşu botla 2-6 dakika sürüyor.
+Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu. Gerçek oyuncuyla, oyun koluyla denenmedi. Telefonda ekran tuşları var; yalnız telefon benzetiminde denendi.
 
 ## Sürüm
 
+- `v0.6.0`: dört karakter, her telsiz pilinde üç karttan birini seçme (10 kart), sessiz yay ve iki yeni zombi (Çığırtkan, Ayaz).
 - `v0.5.0`: İngilizce arayüz (menüdeki düğme), genel ses seviyesi ve oyun sonunda skor paylaşma.
 - `v0.4.0`: telefon ve tablette ekran tuşları (yön çubuğu, düğmeler, duraklatma).
 - `v0.1.0`: ilk sürüm. Gece şehri, üç pil ve tahliye, üç silah ve levye, üç zombi türü, barikat, sürüler, bir ya da iki kişi aynı ekranda.

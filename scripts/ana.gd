@@ -19,12 +19,12 @@ var sahne
 var arayuz
 var ses
 var girdiler: Array = []
-var durum := "menu"              # menu, oyun, duraklat, tezgah, sonuc
+var durum := "menu"              # menu, oyun, duraklat, tezgah, kart, sonuc
 var kisi := 1
 var tohum := 0
 var yazi: SystemFont
 var kalin: SystemFont
-var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true}
+var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0]}
 var oto_mod := ""
 var profil_mod := ""
 var etiket := "x"
@@ -37,6 +37,8 @@ var _sonuc_bekle := 0.0
 var _inilti := 2.0
 var _fark_ses := 0.0
 var _menu_kamera := Vector2.ZERO
+
+var _karakter_anlat := 0         # menüde açıklaması görünen oyuncu
 
 var dokun: CanvasLayer           # telefon tuşları
 var ortak: CanvasLayer             # dil, ses seviyesi, paylaşma
@@ -223,6 +225,16 @@ func _menu() -> void:
 	y += 64
 	_dugme("İki kişi (aynı ekran)", Rect2(cx - 170, y, 340, 54), func(): basla(2))
 	y += 64
+	for i in 2:
+		var kr: Dictionary = S.KARAKTERLER[_karakter(i)]
+		_dugme("%d. oyuncu: %s" % [i + 1, kr["ad"]], Rect2(cx - 170 + i * 174, y, 166, 44), func():
+			kayit["karakter"][i] = (_karakter(i) + 1) % S.KARAKTERLER.size()
+			_kayit_yaz()
+			_karakter_anlat = i
+			_menu(), 16)
+	var ka := S.KARAKTERLER[_karakter(_karakter_anlat)] as Dictionary
+	_etiket("%s: %s" % [ka["ad"], ka["acik"]], Rect2(cx - 400, y + 48, 800, 24), 15, P.FENER)
+	y += 78
 	_dugme("Nasıl oynanır", Rect2(cx - 170, y, 340, 48), _nasil, 20)
 	y += 58
 	_dugme("Ses: %s" % ("Açık" if kayit["ses"] else "Kapalı"), Rect2(cx - 170, y, 166, 44), func():
@@ -244,22 +256,25 @@ func _menu() -> void:
 	_etiket(ist, Rect2(0, e.y - 50, e.x, 30), 16, P.SOLUK)
 	ilk.grab_focus()
 
+func _karakter(i: int) -> int:
+	return clampi(int(kayit["karakter"][i]) if i < kayit["karakter"].size() else 0, 0, S.KARAKTERLER.size() - 1)
+
 func _nasil() -> void:
 	_temizle()
 	var e := _ekran_boyu()
-	_panel(Rect2(e.x * 0.5 - 430, 60, 860, e.y - 120))
-	_etiket("Nasıl oynanır", Rect2(0, 80, e.x, 44), 34, P.KUM, kalin)
-	var m := "Amaç: dört telsiz pilini topla (üçü yanıp sönen sarı ışıklı dolaplarda; birini senden önce çantalı bir yağmacı kapmış, onu bul ve indir), şehrin öbür ucundaki tahliye pistine git, telsizle helikopter çağır, gelene kadar dayan ve piste bin. Pilot şafakta (05:00) kalkar: daha erken çağırırsan pistte daha uzun dayanman gerekir, beklersen yağmaya ve ısınmaya vaktin olur. Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur. Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al. Kış gecesi: dışarıda vücut ısın düşer, binada daha yavaş. Isı çubuğu biterse donarsın. Ara sıra tipi çıkar: uyarı gelince bir binaya ya da ateşin yanına sığın. Tipide dışarıda kalan zombiler buz tutar: levyeyle tek vuruşta kırılır, ama yanında durursan nefesin buzunu çözer. Çalar saat at: zombiler seni bırakıp sese gider. Yanan varile uzaktan ateş edersen patlar. Varil ve sobaları 1 tahtayla yak, yanında ısın; ama ateşin sesi zombileri çeker. Sürü gelmeden önce uyarılırsın.\n\n1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · G ya da sağ tık çalar saat · 1-4 ya da tekerlek silah\n\n2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah · Home ya da Num 4 çalar saat. Oyun kolu da olur.\n\nİki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat."
-	var yz := _etiket(m, Rect2(e.x * 0.5 - 400, 126, 800, e.y - 260), 15, P.KUM, null, HORIZONTAL_ALIGNMENT_LEFT)
+	_panel(Rect2(e.x * 0.5 - 540, 30, 1080, e.y - 100))
+	_etiket("Nasıl oynanır", Rect2(0, 44, e.x, 44), 34, P.KUM, kalin)
+	var m := "Amaç: dört telsiz pilini topla (üçü yanıp sönen sarı ışıklı dolaplarda; birini senden önce çantalı bir yağmacı kapmış, onu bul ve indir), şehrin öbür ucundaki tahliye pistine git, telsizle helikopter çağır, gelene kadar dayan ve piste bin. Pilot şafakta (05:00) kalkar: daha erken çağırırsan pistte daha uzun dayanman gerekir, beklersen yağmaya ve ısınmaya vaktin olur. Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur. Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al. Kış gecesi: dışarıda vücut ısın düşer, binada daha yavaş. Isı çubuğu biterse donarsın. Ara sıra tipi çıkar: uyarı gelince bir binaya ya da ateşin yanına sığın. Tipide dışarıda kalan zombiler buz tutar: levyeyle tek vuruşta kırılır, ama yanında durursan nefesin buzunu çözer. Çalar saat at: zombiler seni bırakıp sese gider. Yanan varile uzaktan ateş edersen patlar. Varil ve sobaları 1 tahtayla yak, yanında ısın; ama ateşin sesi zombileri çeker. Sürü gelmeden önce uyarılırsın.\n\nHer telsiz pilinde üç karttan birini seç: etkisi koşu boyunca sürer. Yay sessizdir, okları yerden geri alınır. Çığırtkan bağırırsa çevredeki zombiler koşar; mavi dikenli Ayaz ölünce seni üşütür.\n\n1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · G ya da sağ tık çalar saat · 1-5 ya da tekerlek silah\n\n2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah · Home ya da Num 4 çalar saat. Oyun kolu da olur.\n\nİki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat."
+	var yz := _etiket(m, Rect2(e.x * 0.5 - 510, 94, 1020, e.y - 230), 15, P.KUM, null, HORIZONTAL_ALIGNMENT_LEFT)
 	yz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	yz.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	yz.size = Vector2(800, e.y - 260)
-	_dugme("Geri", Rect2(e.x * 0.5 - 100, e.y - 120, 200, 48), _menu).grab_focus()
+	yz.size = Vector2(1020, e.y - 230)
+	_dugme("Geri", Rect2(e.x * 0.5 - 100, e.y - 128, 200, 44), _menu).grab_focus()
 
 func basla(n: int) -> void:
 	kisi = n
 	var t := tohum if tohum != 0 else randi() % 1000000 + 1
-	dunya = Dunya.new(t, n)
+	dunya = Dunya.new(t, n, range(n).map(func(i): return S.KARAKTERLER[_karakter(i)]["id"]))
 	sahne.kur(dunya)
 	sahne.serbest = false
 	girdiler = [Girdi.new(1)]
@@ -293,12 +308,40 @@ func _duraklat() -> void:
 	_dugme("Devam", Rect2(e.x * 0.5 - 150, e.y * 0.5 - 60, 300, 50), _devam).grab_focus()
 	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 0, 300, 50), func(): basla(kisi))
 	_dugme("Ana menü", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 60, 300, 50), _menu)
+	if not dunya.kartlar.is_empty():
+		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 400, e.y * 0.5 + 162, 800, 30), 16, P.FENER)
 
 func _devam() -> void:
 	_temizle()
 	durum = "oyun"
 	dunya.tezgah_acik = -1
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if oto_mod == "" and profil_mod == "" else Input.MOUSE_MODE_VISIBLE
+
+## Telsiz pili bulununca: ekip üç karttan birini seçer, seçilene kadar oyun durur.
+func _kart() -> void:
+	durum = "kart"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_temizle()
+	var e := _ekran_boyu()
+	var n: int = dunya.kart_secenek.size()
+	_panel(Rect2(e.x * 0.5 - 450, e.y * 0.5 - 170, 900, 330))
+	_etiket("Bir kart seç", Rect2(0, e.y * 0.5 - 150, e.x, 44), 32, P.FENER, kalin)
+	_etiket("Etkisi bu koşu boyunca sürer. Seçince can, ısı ve 8 mermi de kazanırsın.", Rect2(0, e.y * 0.5 - 106, e.x, 26), 17, P.SOLUK)
+	for i in n:
+		var k: Dictionary = dunya.kart_secenek[i]
+		var r := Rect2(e.x * 0.5 - 425 + i * 290, e.y * 0.5 - 66, 270, 196)
+		var b := _dugme("", r, func():
+			dunya.kart_sec(i)
+			_devam())
+		for par: Array in [["%d" % (i + 1), 14.0, 16, P.SOLUK], [k["ad"], 38.0, 24, P.KUM], [k["acik"], 86.0, 17, P.SOLUK]]:
+			var l := _etiket(par[0], Rect2(r.position + Vector2(16, par[1]), Vector2(238, 90)), par[2], par[3])
+			l.size = Vector2(238, 90) # sarma açıldıktan sonra genişlik yeniden verilir
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if i == 0:
+			b.grab_focus()
+
+func _kart_adlari() -> String:
+	return ", ".join(S.KARTLAR.filter(func(k): return dunya.kartlar.has(k["id"])).map(func(k): return tr(k["ad"])))
 
 func _tezgah() -> void:
 	durum = "tezgah"
@@ -355,7 +398,9 @@ func _sonuc() -> void:
 		m += "Yolun %%%d kadarı geçildi  ·  telsiz pili %d / %d" % [bolge, dunya.pil, S.PIL_GEREK]
 	else:
 		m += "Atlatılan sürü: %d" % dunya.suru_sayisi
-	_etiket(m, Rect2(0, e.y * 0.5 - 110, e.x, 200), 22, P.KUM)
+	_etiket(m, Rect2(0, e.y * 0.5 - 116, e.x, 200), 21, P.KUM)
+	if not dunya.kartlar.is_empty():
+		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 280, e.y * 0.5 + 62, 560, 50), 15, P.FENER)
 	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 230, e.y * 0.5 + 120, 220, 54), func(): basla(kisi)).grab_focus()
 	_dugme("Ana menü", Rect2(e.x * 0.5 + 10, e.y * 0.5 + 120, 220, 54), _menu)
 
@@ -396,6 +441,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif durum == "duraklat" or durum == "tezgah":
 				_devam()
 			get_viewport().set_input_as_handled()
+		elif durum == "kart" and e.keycode >= KEY_1 and e.keycode <= KEY_3 and dunya.kart_sec(e.keycode - KEY_1):
+			_devam()
 		elif durum == "tezgah" and e.keycode >= KEY_1 and e.keycode <= KEY_4:
 			dunya.gelistir(dunya.tezgah_acik, S.GELISTIRMELER[e.keycode - KEY_1]["id"])
 			_tezgah()
@@ -437,6 +484,9 @@ func _process(delta: float) -> void:
 				ks.append(girdiler[i].komut(dunya.oyuncular[i], dunya))
 		dunya.adim(ADIM, ks)
 		_olaylar()
+		if dunya.kart_hak > 0 and dunya.faz != "bitti" and profil_mod == "" and oto_mod == "":
+			_kart()
+			break
 		if dunya.tezgah_acik >= 0 and profil_mod == "" and oto_mod == "":
 			_tezgah()
 			break
@@ -473,7 +523,7 @@ func _olaylar() -> void:
 		var p = e.get("p")
 		match e["t"]:
 			"ates":
-				ses.cal(["", "tabanca", "pompali", "tufek"][e["s"]], -2.0, randf_range(0.95, 1.05), p)
+				ses.cal(["", "tabanca", "pompali", "tufek", "yay"][e["s"]], -2.0, randf_range(0.95, 1.05), p)
 			"vur":
 				ses.cal("levye", -4.0, randf_range(0.9, 1.1), p)
 			"isabet":
@@ -525,6 +575,14 @@ func _olaylar() -> void:
 				ses.cal("hirilti", -4.0, 0.7, p)
 			"yagmaci_oldu":
 				ses.cal("aldi", -4.0, 0.8, p)
+			"ciglik_hazir":
+				ses.cal("hirilti", -2.0, 1.7, p)
+			"ciglik":
+				ses.cal("ciglik", 0.0, 1.0, p)
+			"ayaz_patladi":
+				ses.cal("buz", 0.0, 1.0, p)
+			"son_nefes", "kart":
+				ses.cal("aldi", -2.0, 0.7)
 			"sargi":
 				ses.cal("sargi", -8.0)
 			"bitti":

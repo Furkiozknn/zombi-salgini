@@ -40,6 +40,7 @@ func olay(e: Dictionary) -> void:
 				"tabanca": m = "+%d tabanca mermisi" % e["n"]
 				"fisek": m = "+%d fişek" % e["n"]
 				"tufek": m = "+%d tüfek mermisi" % e["n"]
+				"ok": m = "+%d ok" % e["n"]
 				"sargi": m = "+1 sargı"
 				"parca": m = "+%d parça" % e["n"]
 				"tahta": m = "+%d tahta" % e["n"]
@@ -75,7 +76,17 @@ func olay(e: Dictionary) -> void:
 			if dunya.oyuncular.any(func(oo): return oo.ayakta() and oo.p.distance_to(e["p"]) < 200.0):
 				bildir("Bir zombinin buzu çözüldü!", P.ALARM)
 		"patladi":
-			bildir("Varil patladı!", P.FENER)
+			if not e.has("saat"):
+				bildir("Varil patladı!", P.FENER)
+		"ciglik_hazir":
+			bildir("Çığırtkan bağırmak üzere: hemen indir!", P.ALARM)
+		"ciglik":
+			bildir("Çığlık! Çevredeki zombiler koşuyor.", P.ALARM)
+		"ayaz_patladi":
+			if dunya.oyuncular.any(func(oo): return oo.ayakta() and oo.p.distance_to(e["p"]) < S.AYAZ_R):
+				bildir("Ayaz patladı: ısın düştü. Onu uzaktan indir.", P.AYAZ)
+		"son_nefes":
+			bildir("Son nefes! Ayakta kaldın.", P.FENER)
 		"yagma_bos":
 			bildir("Dolap boş: pili biri senden önce almış! Çantalı zombiyi bul.", P.ALARM)
 		"yagmaci_oldu":
@@ -278,7 +289,7 @@ static func pil_hedefi(d, m: Vector2) -> Vector2:
 
 func _oyuncu_paneli(o, p: Vector2) -> void:
 	var renk: Color = P.KUM if o.no == 1 else P.BUZ
-	_panel(Rect2(p, Vector2(372, 96)))
+	_panel(Rect2(p, Vector2(384, 96)))
 	draw_circle(p + Vector2(18, 20), 6.0, renk)
 	var durum := ""
 	if o.olu:
@@ -303,7 +314,7 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 	if o.ayakta() and o.isi < S.ISI_SOGUK:
 		_yaz("ÜŞÜYOR" if o.isi > 0.0 else "DONUYOR", p + Vector2(130, 26), 14, isi_renk)
 	# dayanıklılık
-	var dmax: float = S.DAYANIKLILIK * (1.5 if o.gelis.has("sessiz") else 1.0)
+	var dmax: float = dunya.dayan_max(o)
 	draw_rect(Rect2(p + Vector2(14, 50), Vector2(180 * clampf(o.dayan / dmax, 0.0, 1.0), 3)), Color(P.SOLUK, 0.7))
 	# silah ve mermi
 	var sil: Dictionary = S.SILAHLAR[o.silah]
@@ -316,17 +327,17 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 	else:
 		_yaz("sessiz", p + Vector2(120, 78), 14, P.SOLUK)
 	# yuvalar
-	for i in 4:
-		var q := p + Vector2(236 + (i % 2) * 40, 12 + (i / 2) * 22)
+	for i in S.SILAHLAR.size():
+		var q := p + Vector2(236 + (i % 3) * 40, 12 + (i / 3) * 22)
 		var var_mi: bool = o.silahlar[i]
 		draw_rect(Rect2(q, Vector2(36, 18)), Color(1, 1, 1, 0.06) if var_mi else Color(0, 0, 0, 0.3))
 		if i == o.silah:
 			draw_rect(Rect2(q, Vector2(36, 18)), renk, false, 1.5)
 		_yaz(str(i + 1), q + Vector2(4, 14), 12, P.KUM if var_mi else Color(P.SOLUK, 0.35))
 		if var_mi:
-			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18][i], 9), P.SOLUK, 2.0)
-	_yaz("Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(212, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
-	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(212, 80), 12, P.SOLUK)
+			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18, 14][i], 9), P.SOLUK, 2.0)
+	_yaz("Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(206, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
+	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(206, 80), 12, P.SOLUK)
 
 func _kenar_oku(sp: Vector2, renk: Color, boy: float) -> void:
 	var ek := size

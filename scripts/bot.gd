@@ -98,11 +98,13 @@ func komut(d, dt: float) -> Komut:
 			istenen = 0
 		elif kovalayan >= 4 and o.silahlar[2] and _mermi(o, 2) > 0 and td < 220.0:
 			istenen = 2
+		elif o.silahlar[S.YAY] and _mermi(o, S.YAY) > 0 and td > 130.0 and kovalayan <= 1:
+			istenen = S.YAY
 		elif o.silahlar[3] and _mermi(o, 3) > 0 and td > 160.0:
 			istenen = 3
 		elif o.silah == 0 or not mermi_var:
 			istenen = 0
-			for s in [1, 3, 2]:
+			for s in [1, 3, 2, 4]:
 				if o.silahlar[s] and _mermi(o, s) > 0:
 					istenen = s
 					break

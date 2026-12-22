@@ -14,10 +14,11 @@ class Oyuncu:
 	var can := 100.0
 	var can_max := 100.0
 	var dayan := 3.0
-	var silahlar := [true, true, false, false]
+	var silahlar := [true, true, false, false, false]
 	var silah := 1
-	var sarjor := [0, 12, 0, 0]
-	var yedek := {"tabanca": 18, "fisek": 0, "tufek": 0}
+	var sarjor := [0, 12, 0, 0, 0]
+	var yedek := {"tabanca": 18, "fisek": 0, "tufek": 0, "ok": 0}
+	var karakter := "bekci"
 	var bekleme := 0.0
 	var doldurma := 0.0           # kalan doldurma süresi
 	var sargi_n := 1
@@ -68,6 +69,9 @@ class Zombi:
 	var heykel := false           # koşu başından beri donmuş: tipi bitince çözülmez
 	var oyalama := 0.0            # çalar saatin peşinde
 	var adim := 0.0
+	var ciglik := 0.0             # çığırtkan bağırmaya hazırlanıyor (kalan süre)
+	var ciglik_bekle := 0.0
+	var ofke := 0.0               # çığlık duydu: bir süre hızlı
 
 var harita: Harita
 var tohum := 0
@@ -103,25 +107,40 @@ var _final_dalga := 0.0
 var _rng := RandomNumberGenerator.new()
 var _zid := 0
 var _izgara := {}
+var kartlar := {}                # ekibin seçtiği kartlar
+var kart_hak := 0                # seçilmeyi bekleyen kart sayısı (telsiz pili başına bir)
+var kart_secenek: Array = []
+var son_nefes_bitti := false
+var _krng := RandomNumberGenerator.new()
 
-func _init(t: int, kisi: int = 1) -> void:
+func _init(t: int, kisi: int = 1, karakterler: Array = []) -> void:
 	tohum = t
 	_rng.seed = t * 7919 + 13
+	_krng.seed = t * 104729 + 7
 	harita = Harita.new(t)
 	for i in kisi:
 		var o := Oyuncu.new()
 		o.no = i + 1
 		o.p = harita.baslangic + Vector2(i * 28.0, 0)
+		_karakter_kur(o, karakterler[i] if i < karakterler.size() else "bekci")
 		oyuncular.append(o)
 	for z in harita.zombiler:
 		var zz := _zombi_ekle(z["p"], z["tur"], 0)
 		if z["tur"] < 2 and disarida(zz.p) and posmod(zz.id * 37 + t, 100) < S.HEYKEL_ORAN * 100.0:
 			zz.donuk = true
 			zz.heykel = true
+		elif z["tur"] == 0:
+			var zar := posmod(zz.id * 61 + t * 3, 100)
+			var bolge: float = harita.bolge(zz.p)
+			if zar < 4 and bolge > 0.3:
+				_tur_degis(zz, S.CIGIRTKAN)
+			elif zar >= 96 and bolge > 0.35:
+				_tur_degis(zz, S.AYAZ)
 	for y in harita.yerler:
 		yerler.append(y.duplicate())
 	for k in harita.kaplar:
 		kaplar.append({"p": k["p"], "esya": k["esya"].duplicate(true), "acik": k["acik"]})
+	_yay_koy()
 	for a in harita.atesler:
 		atesler.append({"p": a["p"], "tur": a["tur"], "kalan": S.VARIL_SURE * 0.8 if a["yanik"] else 0.0})
 	suru_sayac = _rng.randf_range(S.SURU_ARALIK[0], S.SURU_ARALIK[1])
@@ -129,7 +148,74 @@ func _init(t: int, kisi: int = 1) -> void:
 	akis.resize(S.W * S.H)
 	_akis_hesapla()
 
+func _karakter_kur(o: Oyuncu, id: String) -> void:
+	o.karakter = id
+	match id:
+		"hemsire":
+			o.sargi_n = 3
+			o.yedek["tabanca"] = 12
+		"marangoz":
+			o.tahta = 3
+			o.yedek["tabanca"] = 6
+		"kurye":
+			o.can_max = 80.0
+			o.can = 80.0
+	o.dayan = dayan_max(o)
+
+func _tur_degis(z: Zombi, tur: int) -> void:
+	z.tur = tur
+	z.can = S.ZOMBILER[tur]["can"]
+	z.r = S.ZOMBILER[tur]["r"]
+
+## Yay: yolun ilk yarısında, içinde silah ve pil olmayan bir dolapta. Birkaç dolaba da ok konur.
+func _yay_koy() -> void:
+	var aday := []
+	for i in kaplar.size():
+		if kaplar[i]["acik"] or i == harita.yagma_kap or kaplar[i]["esya"].any(func(e): return e["tur"] in ["silah", "pil"]):
+			continue
+		var b: float = harita.bolge(harita.merkez(kaplar[i]["p"]))
+		if b > 0.06 and b < 0.45:
+			aday.append(i)
+		if _krng.randf() < 0.12:
+			kaplar[i]["esya"].append({"tur": "ok", "n": 4})
+	if not aday.is_empty():
+		kaplar[aday[_krng.randi() % aday.size()]]["esya"].append_array([{"tur": "silah", "n": S.YAY}, {"tur": "ok", "n": 8}])
+
+# ------------------------------------------------------------------ kartlar
+
+func _kart_hazirla() -> void:
+	kart_secenek.clear()
+	var kalan := S.KARTLAR.filter(func(k): return not kartlar.has(k["id"]))
+	while kart_secenek.size() < 3 and not kalan.is_empty():
+		kart_secenek.append(kalan.pop_at(_krng.randi() % kalan.size()))
+	if kart_secenek.is_empty():
+		kart_hak = 0
+
+func kart_sec(i: int) -> bool:
+	if kart_hak <= 0 or i < 0 or i >= kart_secenek.size():
+		return false
+	var id: String = kart_secenek[i]["id"]
+	kartlar[id] = true
+	kart_hak -= 1
+	# Mola: kart seçen ekip biraz toparlanır.
+	for o: Oyuncu in oyuncular:
+		if o.ayakta():
+			o.can = minf(o.can_max, o.can + S.KART_CAN)
+			o.isi = minf(S.ISI_MAX, o.isi + S.KART_ISI)
+			o.yedek["tabanca"] += S.KART_MERMI
+	if id == "saatli_bomba":
+		for o: Oyuncu in oyuncular:
+			o.saat_n = mini(o.saat_n + 1, S.SAAT_EN_COK)
+	_olay({"t": "kart", "id": id})
+	kart_secenek.clear()
+	if kart_hak > 0:
+		_kart_hazirla()
+	return true
+
 # ------------------------------------------------------------------ yardımcılar
+
+func dayan_max(o: Oyuncu) -> float:
+	return S.DAYANIKLILIK * (1.5 if o.gelis.has("sessiz") else 1.0) * (1.4 if o.karakter == "kurye" else 1.0)
 
 func hucre(p: Vector2) -> Vector2i:
 	return Vector2i(int(floor(p.x / S.T)), int(floor(p.y / S.T)))
@@ -262,12 +348,12 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 	if k.nisan.length() > 0.1:
 		o.yon = k.nisan.normalized()
 	# silah seçimi
-	if k.silah >= 0 and k.silah < 4 and o.silahlar[k.silah] and k.silah != o.silah:
+	if k.silah >= 0 and k.silah < S.SILAHLAR.size() and o.silahlar[k.silah] and k.silah != o.silah:
 		_silah_sec(o, k.silah)
 	elif k.silah_kay != 0:
 		var s := o.silah
-		for i in 4:
-			s = posmod(s + k.silah_kay, 4)
+		for i in S.SILAHLAR.size():
+			s = posmod(s + k.silah_kay, S.SILAHLAR.size())
 			if o.silahlar[s]:
 				break
 		if s != o.silah:
@@ -275,7 +361,6 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 	# hareket
 	var h := k.hareket.limit_length(1.0)
 	var hiz := S.OYUNCU_HIZ
-	var dayan_max := S.DAYANIKLILIK * (1.5 if o.gelis.has("sessiz") else 1.0)
 	var usuyor := o.isi < S.ISI_SOGUK
 	var kosuyor := k.kos and h.length() > 0.2 and o.dayan > 0.0 and o.sargi_sure <= 0.0 and not usuyor
 	if kosuyor:
@@ -286,11 +371,13 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 			o.adim_ses = 0.45
 			_gurultu(o.p, 150.0)
 	else:
-		o.dayan = minf(o.dayan + dt * (0.55 if h.length() > 0.2 else 0.9), dayan_max)
+		o.dayan = minf(o.dayan + dt * (0.55 if h.length() > 0.2 else 0.9), dayan_max(o))
 	if o.sargi_sure > 0.0:
 		hiz *= 0.5
 	if usuyor:
 		hiz *= 0.85
+	if o.karakter == "kurye":
+		hiz *= 1.1
 	o.v = o.v.lerp(h * hiz, minf(dt * 14.0, 1.0))
 	var once := o.p
 	o.p = _coz(o.p + o.v * dt, S.OYUNCU_R)
@@ -308,7 +395,7 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 	if o.sargi_sure > 0.0:
 		o.sargi_sure -= dt
 		if o.sargi_sure <= 0.0:
-			o.can = minf(o.can + S.SARGI_CAN, o.can_max)
+			o.can = minf(o.can + S.SARGI_CAN + (20.0 if o.karakter == "hemsire" else 0.0), o.can_max)
 			_olay({"t": "sargi_bitti", "o": o.no, "p": o.p})
 	elif k.sargi and o.sargi_n > 0 and o.can < o.can_max:
 		o.sargi_n -= 1
@@ -353,6 +440,8 @@ func _isi_adim(o: Oyuncu, dt: float) -> void:
 		kayip = S.ISI_TIPI_IC if ic else S.ISI_TIPI_DIS
 	if o.gelis.has("can"):
 		kayip *= 0.6
+	if kartlar.has("kar_derisi"):
+		kayip *= 0.5
 	o.isi = maxf(0.0, o.isi - kayip * dt)
 	if o.isi <= 0.0:
 		o.can -= S.DONMA_HASAR * dt
@@ -460,6 +549,16 @@ func _saatler_adim(dt: float) -> void:
 				z.hedef = (s["p"] as Vector2) + Vector2.from_angle(z.id * 2.4) * 20.0
 		if float(s["kalan"]) <= 0.0:
 			saatler.remove_at(i)
+			if kartlar.has("saatli_bomba"):
+				_bomba(s["p"])
+
+## Saatli bomba kartı: çalar saat susarken yalnız zombilere zarar verir.
+func _bomba(p: Vector2) -> void:
+	_olay({"t": "patladi", "p": p, "saat": true})
+	for z: Zombi in zombiler.duplicate():
+		var d := z.p.distance_to(p)
+		if d < S.BOMBA_R + z.r:
+			_zombi_vur(z, S.BOMBA_HASAR * lerpf(1.0, 0.4, clampf(d / S.BOMBA_R, 0.0, 1.0)), (z.p - p).normalized() * 260.0, null)
 
 ## Yanan varil patlar: çevresindeki zombilere ve oyunculara mesafeyle azalan hasar; varil bir daha yanmaz.
 func _varil_patla(ai: int, o: Oyuncu) -> void:
@@ -512,6 +611,12 @@ func _buz_adim(z: Zombi, dt: float) -> bool:
 		_coz_buz(z)
 	return z.donuk
 
+func _dondur(z: Zombi, sure: float) -> void:
+	z.donuk = true
+	z.coz = 0.0
+	z.don_sayac = sure
+	_olay({"t": "buz_tuttu", "p": z.p})
+
 func _coz_buz(z: Zombi) -> void:
 	z.donuk = false
 	z.heykel = false
@@ -557,6 +662,8 @@ func _ates(o: Oyuncu) -> void:
 		var sap: float = (sil["dagilim"] + o.bloom) * _rng.randf_range(-1.0, 1.0)
 		if sil["sacma"] > 1:
 			sap = sil["dagilim"] * (float(i) / (sil["sacma"] - 1) * 2.0 - 1.0) + _rng.randf_range(-0.04, 0.04)
+		if kartlar.has("keskin"):
+			sap *= 0.5
 		var y := o.yon.rotated(sap)
 		var r := _isin(agiz, y, sil["menzil"])
 		izler.append(r["son"])
@@ -564,12 +671,25 @@ func _ates(o: Oyuncu) -> void:
 			_varil_patla(int(r["varil"]), o)
 		elif r["z"] != null:
 			vurdu = true
-			_zombi_vur(r["z"], sil["hasar"], y * sil["itme"], o)
+			var hasar: float = sil["hasar"] * (1.2 if kartlar.has("keskin") else 1.0)
+			var ilk: Zombi = r["z"]
+			if o.silah == S.YAY and _rng.randf() < S.OK_GERI:
+				yerler.append({"p": ilk.p, "tur": "ok", "n": 1})
+			_zombi_vur(ilk, hasar, y * sil["itme"], o)
+			if kartlar.has("delici"):
+				var r2 := _isin(r["son"], y, 260.0, ilk)
+				if r2["z"] != null:
+					_zombi_vur(r2["z"], hasar * 0.7, y * sil["itme"], o)
+					izler[-1] = r2["son"]
+		elif o.silah == S.YAY and _rng.randf() < S.OK_GERI:
+			yerler.append({"p": (r["son"] as Vector2) - y * 14.0, "tur": "ok", "n": 1})
 	if vurdu:
 		o.isabet += 1
 	o.bloom = minf(o.bloom + sil["tepme"], 0.22)
 	_gurultu(o.p, sil["gurultu"])
 	_olay({"t": "ates", "o": o.no, "s": o.silah, "p": agiz, "yon": o.yon, "izler": izler})
+	if o.silah == S.YAY:
+		_doldur_basla(o)
 
 func _vur(o: Oyuncu) -> void:
 	var sil: Dictionary = S.SILAHLAR[0]
@@ -588,12 +708,14 @@ func _vur(o: Oyuncu) -> void:
 				yerler.append({"p": z.p, "tur": "parca", "n": 1})
 			_zombi_vur(z, 999.0, d.normalized() * 40.0, o)
 			continue
-		_zombi_vur(z, sil["hasar"], d.normalized() * sil["itme"], o)
+		_zombi_vur(z, sil["hasar"] * (1.6 if o.karakter == "marangoz" else 1.0), d.normalized() * sil["itme"], o)
+		if kartlar.has("ayaz_levye") and z.tur < 2 and z.can > 0.0 and _rng.randf() < 0.45:
+			_dondur(z, 5.0)
 	_gurultu(o.p, sil["gurultu"])
 	_olay({"t": "vur", "o": o.no, "p": o.p, "yon": o.yon, "isabet": vurdu})
 
 ## Işın: duvara ya da ilk zombiye kadar. Dönen {son: Vector2, z: Zombi|null, varil: yanan varil indisi ya da -1}
-func _isin(a: Vector2, y: Vector2, menzil: float) -> Dictionary:
+func _isin(a: Vector2, y: Vector2, menzil: float, haric: Zombi = null) -> Dictionary:
 	var duvar := menzil
 	var n := int(menzil / 8.0)
 	for i in range(1, n + 1):
@@ -606,6 +728,8 @@ func _isin(a: Vector2, y: Vector2, menzil: float) -> Dictionary:
 	var en: Zombi = null
 	var en_t := duvar
 	for z: Zombi in zombiler:
+		if z == haric:
+			continue
 		var d: Vector2 = z.p - a
 		var tt2 := d.dot(y)
 		if tt2 < 0.0 or tt2 > en_t:
@@ -640,7 +764,19 @@ func _zombi_vur(z: Zombi, hasar: float, itme: Vector2, o: Oyuncu) -> void:
 		zombiler.erase(z)
 		if o != null:
 			o.oldurme += 1
+			if kartlar.has("sicak_kan"):
+				o.isi = minf(S.ISI_MAX, o.isi + 5.0)
+			if kartlar.has("av_soluk"):
+				o.dayan = minf(dayan_max(o), o.dayan + 1.0)
 		_olay({"t": "zombi_oldu", "p": z.p, "yon": itme.normalized(), "tur": z.tur})
+		if z.tur == S.AYAZ:
+			_olay({"t": "ayaz_patladi", "p": z.p})
+			for b: Oyuncu in oyuncular:
+				if b.ayakta() and b.p.distance_to(z.p) < S.AYAZ_R:
+					b.isi = maxf(0.0, b.isi - S.AYAZ_ISI)
+			for y: Zombi in zombiler:
+				if y.tur < 2 and not y.donuk and y.p.distance_to(z.p) < S.AYAZ_R:
+					_dondur(y, 6.0)
 		if z.tur == S.YAGMACI:
 			yerler.append({"p": z.p, "tur": "pil", "n": 1})
 			yerler.append({"p": z.p + Vector2(16, 8), "tur": "tahta", "n": 2})
@@ -666,6 +802,15 @@ func hasar_al(o: Oyuncu, h: float, kaynak: Vector2) -> void:
 	o.sargi_sure = 0.0 if o.sargi_sure > 0.0 else o.sargi_sure
 	o.v += (o.p - kaynak).normalized() * 120.0
 	_olay({"t": "hasar", "o": o.no, "p": o.p, "h": h})
+	if o.can <= 0.0 and kartlar.has("son_nefes") and not son_nefes_bitti:
+		son_nefes_bitti = true
+		o.can = S.SON_NEFES_CAN
+		for z: Zombi in zombiler:
+			if z.p.distance_to(o.p) < 170.0:
+				z.itme += (z.p - o.p).normalized() * 520.0
+				z.bekleme = maxf(z.bekleme, 1.2)
+		_olay({"t": "son_nefes", "o": o.no, "p": o.p})
+		return
 	if o.can <= 0.0:
 		o.can = 0.0
 		var baska := false
@@ -684,6 +829,12 @@ func hasar_al(o: Oyuncu, h: float, kaynak: Vector2) -> void:
 
 ## Oyuncunun yakınındaki etkileşim hedefi: {tur, ad, sure, ...} ya da boş sözlük.
 func etkilesim_hedefi(o: Oyuncu) -> Dictionary:
+	var h := _hedef_bul(o)
+	if not h.is_empty() and ((h["tur"] in ["ara", "barikat", "yak"] and kartlar.has("eli_cabuk")) or (h["tur"] == "kaldir" and o.karakter == "hemsire")):
+		h["sure"] = float(h["sure"]) * 0.5
+	return h
+
+func _hedef_bul(o: Oyuncu) -> Dictionary:
 	for b: Oyuncu in oyuncular:
 		if b != o and b.dustu and b.p.distance_to(o.p) < S.ETKILESIM_MESAFE:
 			return {"tur": "kaldir", "anahtar": "k%d" % b.no, "sure": S.KALDIRMA_SURE, "hedef": b, "p": b.p}
@@ -772,6 +923,8 @@ func _etkilesim(o: Oyuncu, k: Komut, dt: float) -> void:
 			for j in es.size():
 				var y := kp + (o.p - kp).normalized() * 18.0 + Vector2(_rng.randf_range(-10, 10), _rng.randf_range(-10, 10))
 				yerler.append({"p": y, "tur": es[j]["tur"], "n": es[j]["n"]})
+			if kartlar.has("derin_cep"):
+				yerler.append({"p": kp + (o.p - kp).normalized() * 20.0, "tur": "tabanca", "n": 5})
 			_olay({"t": "arandi", "p": kp, "bos": es.is_empty()})
 			if h["i"] == harita.yagma_kap:
 				yagma_acildi = true
@@ -784,7 +937,7 @@ func _etkilesim(o: Oyuncu, k: Komut, dt: float) -> void:
 		"barikat":
 			var c: Vector2i = h["c"]
 			o.tahta -= 1
-			barikatlar[c.y * S.W + c.x] = S.BARIKAT_CAN
+			barikatlar[c.y * S.W + c.x] = S.BARIKAT_CAN * (2.0 if o.karakter == "marangoz" else 1.0)
 			_akis_hesapla()
 			_olay({"t": "barikat", "p": h["p"]})
 
@@ -802,7 +955,7 @@ func gelistir(no: int, id: String) -> bool:
 
 # ------------------------------------------------------------------ eşya
 
-const SINIR := {"tabanca": 72, "fisek": 36, "tufek": 120}
+const SINIR := {"tabanca": 72, "fisek": 36, "tufek": 120, "ok": 20}
 
 func _esya_topla() -> void:
 	var i := 0
@@ -821,7 +974,7 @@ func _esya_topla() -> void:
 
 func _alabilir(o: Oyuncu, y: Dictionary) -> bool:
 	match y["tur"]:
-		"tabanca", "fisek", "tufek":
+		"tabanca", "fisek", "tufek", "ok":
 			return o.yedek[y["tur"]] < SINIR[y["tur"]]
 		"sargi":
 			return o.sargi_n < 5
@@ -836,7 +989,7 @@ func _alabilir(o: Oyuncu, y: Dictionary) -> bool:
 func _al(o: Oyuncu, y: Dictionary) -> void:
 	var n: int = y["n"]
 	match y["tur"]:
-		"tabanca", "fisek", "tufek":
+		"tabanca", "fisek", "tufek", "ok":
 			o.yedek[y["tur"]] = mini(o.yedek[y["tur"]] + n, SINIR[y["tur"]])
 		"sargi":
 			o.sargi_n += n
@@ -846,6 +999,9 @@ func _al(o: Oyuncu, y: Dictionary) -> void:
 			o.saat_n = mini(o.saat_n + n, S.SAAT_EN_COK)
 		"pil":
 			pil += n
+			kart_hak += n
+			if kart_secenek.is_empty():
+				_kart_hazirla()
 		"tahta":
 			o.tahta = mini(o.tahta + n, 6)
 		"silah":
@@ -944,6 +1100,8 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 	z.bekleme = maxf(z.bekleme - dt, 0.0)
 	z.parlama = maxf(z.parlama - dt, 0.0)
 	z.oyalama = maxf(z.oyalama - dt, 0.0)
+	z.ofke = maxf(z.ofke - dt, 0.0)
+	z.ciglik_bekle = maxf(z.ciglik_bekle - dt, 0.0)
 	if _buz_adim(z, dt):
 		return
 	var o := _en_yakin_oyuncu(z.p)
@@ -968,8 +1126,19 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 		elif z.durum == 2:
 			z.durum = 0
 	var yon := Vector2.ZERO
-	var hiz: float = bil["hiz"] * z.hiz_carpan * (S.TIPI_ZOMBI_HIZ if tipi > 0.0 else 1.0)
-	if z.durum == 2 and o != null and z.tur == S.YAGMACI and (o.p - z.p).length() > 130.0:
+	var hiz: float = bil["hiz"] * z.hiz_carpan * (S.TIPI_ZOMBI_HIZ if tipi > 0.0 else 1.0) * (S.OFKE_HIZ if z.ofke > 0.0 else 1.0)
+	if z.ciglik > 0.0:
+		z.ciglik -= dt
+		hiz = 0.0
+		if z.ciglik <= 0.0:
+			_ciglik_at(z, o)
+	elif z.tur == S.CIGIRTKAN and z.durum == 2 and o != null and (o.p - z.p).length() < S.CIGLIK_MESAFE and (z.ciglik_bekle > 0.0 or gorus(z.p, o.p)):
+		if z.ciglik_bekle <= 0.0:
+			z.ciglik = S.CIGLIK_HAZIR
+			_olay({"t": "ciglik_hazir", "p": z.p})
+		elif (o.p - z.p).length() < 200.0:
+			yon = (z.p - o.p).normalized()     # bağırdıktan sonra uzak durur
+	elif z.durum == 2 and o != null and z.tur == S.YAGMACI and (o.p - z.p).length() > 130.0:
 		# yağmacı ganimetini bırakmaz: uzaktan görünce kaçar, köşeye sıkışınca döğüşür
 		yon = (z.p - o.p).normalized()
 		hiz *= 1.0 if z.can > 7.0 else 1.25
@@ -1039,6 +1208,18 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 		else:
 			zombiler.erase(z)
 
+func _ciglik_at(z: Zombi, o: Oyuncu) -> void:
+	z.ciglik = 0.0
+	z.ciglik_bekle = S.CIGLIK_ARALIK
+	_olay({"t": "ciglik", "p": z.p})
+	for b: Zombi in zombiler:
+		if b == z or b.donuk or b.tur == S.YAGMACI or b.p.distance_to(z.p) > S.CIGLIK_R:
+			continue
+		b.ofke = S.OFKE_SURE
+		if b.durum != 2:
+			b.durum = 1
+			b.hedef = o.p if o != null else z.p
+
 # ------------------------------------------------------------------ sürü, nüfus, fazlar
 
 func _bos_nokta(etraf: Vector2, yon: Vector2, uzak: float) -> Vector2:
@@ -1085,6 +1266,10 @@ func _suru_dogur(etraf: Vector2, yon: Vector2, adet: int, kosucu: float) -> void
 		var tur := 1 if _rng.randf() < kosucu else 0
 		if i == 0 and harita.bolge(etraf) > 0.45:
 			tur = 2
+		elif i == 1 and faz == "yol" and suru_sayisi > 1 and harita.bolge(etraf) > 0.45:
+			tur = S.CIGIRTKAN
+		elif i == 2 and faz == "yol" and suru_sayisi > 2 and harita.bolge(etraf) > 0.55:
+			tur = S.AYAZ
 		var zz := _zombi_ekle(p, tur, 1)
 		zz.hedef = etraf
 		n += 1
