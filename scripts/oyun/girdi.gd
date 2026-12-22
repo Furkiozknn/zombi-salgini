@@ -6,13 +6,13 @@ const Komut = preload("res://scripts/sim/komut.gd")
 
 const TUSLAR := {
 	1: {"sol": [KEY_A], "sag": [KEY_D], "yukari": [KEY_W], "asagi": [KEY_S], "kos": [KEY_SHIFT], "doldur": [KEY_R],
-		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "ates": [], "sonraki": [KEY_TAB]},
+		"etk": [KEY_E], "sargi": [KEY_Q], "s1": [KEY_1], "s2": [KEY_2], "s3": [KEY_3], "s4": [KEY_4], "ates": [], "sonraki": [KEY_TAB], "firlat": [KEY_G, KEY_F]},
 	2: {"sol": [KEY_LEFT], "sag": [KEY_RIGHT], "yukari": [KEY_UP], "asagi": [KEY_DOWN], "kos": [KEY_KP_ENTER, KEY_SHIFT],
 		"doldur": [KEY_KP_2, KEY_DELETE], "etk": [KEY_KP_1, KEY_ENTER], "sargi": [KEY_KP_3, KEY_PAGEDOWN],
-		"s1": [], "s2": [], "s3": [], "s4": [], "ates": [KEY_KP_0, KEY_CTRL], "sonraki": [KEY_KP_5, KEY_END]},
+		"s1": [], "s2": [], "s3": [], "s4": [], "ates": [KEY_KP_0, KEY_CTRL], "sonraki": [KEY_KP_5, KEY_END], "firlat": [KEY_KP_4, KEY_HOME]},
 }
 const KOL := {"ates": JOY_BUTTON_RIGHT_SHOULDER, "etk": JOY_BUTTON_A, "doldur": JOY_BUTTON_X, "sonraki": JOY_BUTTON_Y,
-	"sargi": JOY_BUTTON_B, "kos": JOY_BUTTON_LEFT_SHOULDER}
+	"sargi": JOY_BUTTON_B, "kos": JOY_BUTTON_LEFT_SHOULDER, "firlat": JOY_BUTTON_DPAD_UP}
 
 var no := 1
 var kol := -1                    # kullanılan oyun kolu
@@ -38,6 +38,9 @@ static func eylemleri_kur() -> void:
 	var fe := InputEventMouseButton.new()
 	fe.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("p1_ates", fe)
+	var fs := InputEventMouseButton.new()
+	fs.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("p1_firlat", fs)
 
 func _init(n: int) -> void:
 	no = n
@@ -89,6 +92,7 @@ func komut(o, dunya) -> Komut:
 	k.etkilesim_bas = _yeni("etk", e)
 	k.kos = _b("kos") or _kol_b("kos")
 	k.sargi = _yeni("sargi", _b("sargi") or _kol_b("sargi"))
+	k.firlat = _yeni("firlat", _b("firlat") or _kol_b("firlat"))
 	for i in 4:
 		if _yeni("s%d" % (i + 1), _b("s%d" % (i + 1))) and no == 1:
 			k.silah = i
@@ -104,6 +108,8 @@ func _yardim(o, dunya, yon: Vector2) -> Vector2:
 	var en := yon
 	var en_d := 520.0
 	for z in dunya.zombiler:
+		if z.donuk and o.silah != 0:
+			continue
 		var d: Vector2 = z.p - o.p
 		var l := d.length()
 		if l > en_d or absf(yon.angle_to(d)) > 0.6:

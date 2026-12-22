@@ -43,6 +43,7 @@ func olay(e: Dictionary) -> void:
 				"sargi": m = "+1 sargı"
 				"parca": m = "+%d parça" % e["n"]
 				"tahta": m = "+%d tahta" % e["n"]
+				"saat": m = "+1 çalar saat (%s: at, zombiler ona gitsin)" % ("G" if e["o"] == 1 else "Home")
 				"pil": m = "Telsiz pili bulundu! (%d / %d)" % [dunya.pil, S.PIL_GEREK]
 				"silah": m = "%s bulundu!" % S.SILAHLAR[e["n"]]["ad"]
 			bildir(("%d. oyuncu: " % e["o"] if kisi > 1 else "") + m, P.FENER if e["tur"] in ["silah", "pil"] else P.KUM)
@@ -68,6 +69,13 @@ func olay(e: Dictionary) -> void:
 		"sondu":
 			if dunya.oyuncular.any(func(oo): return oo.ayakta() and oo.p.distance_to(e["p"]) < 300.0):
 				bildir("Ateş söndü.", P.SOLUK)
+		"tipi":
+			bildir("Dışarıda kalan zombiler buz tutuyor: levyeyle tek vuruşta kır.", P.AYAZ)
+		"buz_cozuldu":
+			if dunya.oyuncular.any(func(oo): return oo.ayakta() and oo.p.distance_to(e["p"]) < 200.0):
+				bildir("Bir zombinin buzu çözüldü!", P.ALARM)
+		"patladi":
+			bildir("Varil patladı!", P.FENER)
 		"yagma_bos":
 			bildir("Dolap boş: pili biri senden önce almış! Çantalı zombiyi bul.", P.ALARM)
 		"yagmaci_oldu":
@@ -305,7 +313,7 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 		if o.doldurma > 0.0:
 			_yaz("dolduruluyor", p + Vector2(120, 92), 12, P.SOLUK)
 	else:
-		_yaz("sessiz, sonsuz", p + Vector2(120, 78), 14, P.SOLUK)
+		_yaz("sessiz", p + Vector2(120, 78), 14, P.SOLUK)
 	# yuvalar
 	for i in 4:
 		var q := p + Vector2(236 + (i % 2) * 40, 12 + (i / 2) * 22)
@@ -316,6 +324,7 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 		_yaz(str(i + 1), q + Vector2(4, 14), 12, P.KUM if var_mi else Color(P.SOLUK, 0.35))
 		if var_mi:
 			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18][i], 9), P.SOLUK, 2.0)
+	_yaz("Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(212, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
 	_yaz("Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca], p + Vector2(212, 80), 12, P.SOLUK)
 
 func _kenar_oku(sp: Vector2, renk: Color, boy: float) -> void:

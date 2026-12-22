@@ -51,6 +51,7 @@ func kur(d) -> void:
 	add_child(_ortam)
 	var dis := ColorRect.new()
 	dis.color = P.GECE_0
+	dis.mouse_filter = Control.MOUSE_FILTER_IGNORE   # yoksa fare olaylarını yutar, nişan çalışmaz
 	dis.position = Vector2(-2000, -2000)
 	dis.size = Vector2(S.W * S.T + 4000, S.H * S.T + 4000)
 	add_child(dis)
@@ -281,6 +282,18 @@ func olay(e: Dictionary) -> void:
 			_kivilcim(e["p"], 6 if e["t"] != "barikat_kirildi" else 14, Color("#6b5a45"))
 		"arandi", "aldi":
 			_kivilcim(e["p"], 4, P.KUM)
+		"patladi":
+			_sarsinti = maxf(_sarsinti, 14.0)
+			_kivilcim(e["p"], 40, P.ATES)
+			_kivilcim(e["p"], 24, P.FENER)
+			_parcacik.append({"p": e["p"], "v": Vector2.ZERO, "t": 0.0, "omur": 0.3, "renk": Color(P.FENER, 0.8), "r": S.PATLAMA_R * 0.8})
+			_leke_liste.append({"p": e["p"], "r": 34.0, "a": 0.0, "renk": Color("#15110f"), "tur": 0})
+			_lekeler.queue_redraw()
+		"buz_kirildi":
+			_sarsinti = maxf(_sarsinti, 2.0)
+			_kivilcim(e["p"], 22, P.AYAZ)
+		"buz_tuttu", "buz_cozuldu":
+			_kivilcim(e["p"], 7, P.AYAZ)
 		"yakti":
 			_kivilcim(e["p"], 12, P.ATES)
 		"yagmaci_oldu":
@@ -427,6 +440,10 @@ func _varliklari_ciz(kim: Node2D) -> void:
 			c.draw_line(ap + Vector2(6, -9), ap + Vector2(6, -18), Color("#4a4741"), 4.0)
 			c.draw_rect(Rect2(ap + Vector2(-6, -2), Vector2(12, 7)), P.ATES if yan2 else Color(0, 0, 0, 0.6))
 		else:
+			if a.has("patladi"):                 # patlamış varil: yarılmış gövde
+				for pk in 5:
+					c.draw_line(ap + Vector2.from_angle(pk * 1.3) * 5.0, ap + Vector2.from_angle(pk * 1.3 + 0.3) * 14.0, Color("#3b2f28"), 4.0)
+				continue
 			c.draw_circle(ap + Vector2(2, 3), 11.0, Color(0, 0, 0, 0.35))
 			c.draw_circle(ap, 10.0, Color("#3b2f28"))
 			c.draw_arc(ap, 10.0, 0, TAU, 20, Color("#5a4636"), 2.0)
@@ -476,6 +493,14 @@ func _varliklari_ciz(kim: Node2D) -> void:
 		var yp: Vector2 = y["p"]
 		if _gorunur(yp):
 			_esya_ciz(c, yp, y["tur"], y["n"])
+	# çalan saatler
+	for st in dunya.saatler:
+		var sp: Vector2 = st["p"] + Vector2(sin(_zaman * 60.0) * 1.5, 0)
+		if _gorunur(sp):
+			for hk in 2:
+				var hr := fmod(_zaman * 1.6 + hk * 0.5, 1.0)
+				c.draw_arc(sp, 12.0 + hr * 46.0, 0, TAU, 32, Color(P.FENER, 0.5 * (1.0 - hr)), 2.0)
+			_saat_ciz(c, sp)
 	# zombiler
 	for z in dunya.zombiler:
 		if _gorunur(z.p):
@@ -529,6 +554,8 @@ func _esya_ciz(c: Node2D, p: Vector2, tur: String, n: int) -> void:
 			c.draw_rect(Rect2(p - Vector2(6, 9), Vector2(12, 18)), Color("#2b2f33"))
 			c.draw_rect(Rect2(p - Vector2(6, 9), Vector2(12, 6)), P.FENER.darkened(0.1))
 			c.draw_rect(Rect2(p - Vector2(2, 11), Vector2(4, 2)), P.SOLUK)
+		"saat":
+			_saat_ciz(c, p)
 		"tahta":
 			c.draw_line(p + Vector2(-9, -3), p + Vector2(9, -5), Color("#7d6a52"), 4.0)
 			c.draw_line(p + Vector2(-9, 4), p + Vector2(9, 2), Color("#6b5a45"), 4.0)
@@ -538,6 +565,14 @@ func _esya_ciz(c: Node2D, p: Vector2, tur: String, n: int) -> void:
 			c.draw_line(p - Vector2(uz * 0.5, 0), p + Vector2(uz * 0.5, 0), Color("#2b2f33"), 5.0)
 			c.draw_line(p - Vector2(uz * 0.5, 0), p - Vector2(uz * 0.2, 0), Color("#5a4632"), 6.0)
 			c.draw_line(p - Vector2(uz * 0.5, -2), p + Vector2(uz * 0.5, -2), Color(P.SOLUK, 0.6), 1.0)
+
+func _saat_ciz(c: Node2D, p: Vector2) -> void:
+	for s in [-1.0, 1.0]:
+		c.draw_circle(p + Vector2(s * 5.0, -7.0), 3.5, P.FENER.darkened(0.25))
+	c.draw_circle(p, 8.0, P.FENER.darkened(0.45))
+	c.draw_circle(p, 6.0, P.KUM)
+	c.draw_line(p, p + Vector2(0, -4.5), P.GECE_0, 1.5)
+	c.draw_line(p, p + Vector2(3.0, 1.5), P.GECE_0, 1.5)
 
 func _zombi_ciz(c: Node2D, z) -> void:
 	var r: float = z.r
@@ -567,6 +602,15 @@ func _zombi_ciz(c: Node2D, z) -> void:
 	c.draw_arc(z.p, r - 1.0, yon.angle() - 1.2, yon.angle() + 1.2, 10, Color(cilt, 0.35), 2.0)
 	c.draw_circle(z.p + yon * r * 0.35, r * 0.52, cilt)
 	c.draw_circle(z.p + yon * r * 0.45 + yan * r * 0.12, r * 0.12, Color(0, 0, 0, 0.6))
+	if z.donuk:
+		# buz kabuğu: çözülürken çatlaklar büyür, kabuk titrer
+		var tit: Vector2 = Vector2(sin(_zaman * 50.0), 0) * z.coz * 1.6
+		c.draw_circle(z.p + tit, r + 4.0, Color(P.AYAZ, 0.42 - 0.18 * z.coz))
+		c.draw_arc(z.p + tit, r + 4.0, 0, TAU, 9, Color(1, 1, 1, 0.75), 1.6)
+		c.draw_line(z.p + tit + Vector2(-r * 0.6, -r * 0.5), z.p + tit + Vector2(-r * 0.1, -r * 0.9), Color(1, 1, 1, 0.8), 2.0)
+		for ck in 5:
+			var cy := Vector2.from_angle(z.id + ck * 1.26)
+			c.draw_line(z.p + cy * 3.0, z.p + cy.rotated(0.3) * (r + 3.0) * z.coz, Color(P.GECE_2, 0.9), 1.6)
 	if z.parlama > 0.0:
 		c.draw_circle(z.p, r + 1.0, Color(1, 1, 1, z.parlama * 5.0))
 

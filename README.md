@@ -19,6 +19,10 @@ on one screen. Made with Godot 4.
 - Soğuk: dışarıda vücut ısın düşer, binada daha yavaş. Isı azalınca yavaşlar, koşamazsın; sıfırda canın gider.
   Varil ve sobaları 1 tahtayla yakıp ısın, ama ateşin sesi zombileri çeker. Ara sıra tipi çıkar: dışarısı çok soğur,
   zombiler yavaşlar ve az görür.
+- Tipide dışarıda kalan zombiler buz tutar; sokaklarda baştan donmuş olanlar da var. Donmuş zombi levyeyle tek vuruşta
+  kırılır, bazen parça düşürür. Ama yanında durursan nefesin, ateşin yanındaysa sıcaklık buzunu çözer. İri zombi donmaz.
+- Çalar saat: baktığın yöne atarsın, 7 saniye çalar, çevredeki zombiler seni bırakıp ona gider. Dolaplardan yenisi çıkar.
+- Yanan varile uzaktan ateş edersen patlar: çevresindeki zombileri biçer, yakındaysan seni de yaralar. Saatle çek, varille vur.
 - Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Mermi sınırlıdır.
 - Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur.
 - Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al (büyük şarjör, hızlı doldurma, kalın mont, sessiz adım).
@@ -36,6 +40,7 @@ on one screen. Made with Godot 4.
 | Etkileşim (basılı tut) | E | Enter ya da Num 1 |
 | Doldur | R | Delete ya da Num 2 |
 | Sargı | Q | Page Down ya da Num 3 |
+| Çalar saat at | G, F ya da sağ tık | Home ya da Num 4 |
 | Silah değiştir | 1-4 ya da tekerlek | End ya da Num 5 |
 
 Esc ya da P duraklatır. Oyun kolu da desteklenir (gerçek kolla denenmedi).
@@ -51,21 +56,23 @@ godot --headless --path . --script res://tests/test_cekirdek.gd
 ## Yapı
 
 - `scripts/sim/`: kurallar (şehir üretici, dünya, komutlar); görüntüden ve girdiden bağımsız, sabit adımlı
-- `scripts/oyun/`: çizim, ışık, kamera, arayüz, girdi, kodla üretilen ses
+- `scripts/oyun/`: çizim, ışık, kamera, arayüz, girdi, kodla üretilen ses efektleri, müzik
 - `scripts/ana.gd`: menü, koşu, duraklatma, tezgâh, sonuç
 - `tests/`: kural testleri ve oyuncu profili ölçümü
 - `DURUM.md`: durum
 
 ## Bilinen eksikler
 
-Prototip. İçerik az (üç silah, üç zombi türü, dört geliştirme); bir koşu botla 2-6 dakika sürüyor.
+Prototip. İçerik az (üç silah ve levye, dört zombi türü, dört geliştirme); bir koşu botla 2-6 dakika sürüyor.
 Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek oyuncuyla, oyun koluyla ve telefonda denenmedi.
 
 ## Sürüm
 
 - `v0.1.0`: ilk sürüm. Gece şehri, üç pil ve tahliye, üç silah ve levye, üç zombi türü, barikat, sürüler, bir ya da iki kişi aynı ekranda.
+- `v0.3.0`: buz ve gürültü. Tipide donan zombiler, atılan çalar saat, patlayan variller, müzik. Düzeltme: fareyle nişan ve tekerlekle silah değiştirme çalışmıyordu.
 - `v0.2.0`: kış güncellemesi. Vücut ısısı, yakılabilen varil ve sobalar, tipi, pili sırtında taşıyan yağmacı zombi (artık dört pil), şafak saati, daha büyük şehir.
 
 ## Lisans
 
-MIT. Bkz. [LICENSE](LICENSE).
+MIT. Bkz. [LICENSE](LICENSE). Müzik: "Sketchbook 2024-02-14_L01", Abstraction (Tallbeard Studios), CC0;
+bkz. [muzik/KAYNAK.txt](muzik/KAYNAK.txt).

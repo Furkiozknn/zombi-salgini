@@ -1,8 +1,15 @@
 extends Node
-## Kodla üretilen sesler (dosya yok). Aynı anda en çok 14 ses; uzak sesler kısık.
+## Kodla üretilen efektler ve hazır müzik döngüsü (Abstraction, CC0; bkz. muzik/KAYNAK.txt). Aynı anda en çok 14 ses; uzak sesler kısık.
 
 const HZ := 22050
-var acik := true
+const MUZIK := preload("res://muzik/gece.ogg")
+var acik := true:
+	set(v):
+		acik = v
+		if _muzik != null:
+			_muzik.stream_paused = not v
+var _muzik: AudioStreamPlayer
+var muzik_db := -12.0            # hedef düzey (ana.gd duruma göre ayarlar)
 var sesler := {}
 var _oyn: Array = []
 var _dongu: AudioStreamPlayer
@@ -33,6 +40,16 @@ func _ready() -> void:
 	sesler["oldu_son"] = _akor([196.0, 233.0, 277.0], 1.6)
 	sesler["sargi"] = _hisirti(0.5, 0.18, false)
 	sesler["tus"] = _tik(1200.0, 0.02, 0.3)
+	sesler["saat"] = _zil(0.45)
+	sesler["buz"] = _hisirti(0.28, 0.6, false)
+	sesler["patladi"] = _patlama(0.9, 1.0, 55.0, 0.18)
+	var dongu_m: AudioStreamOggVorbis = MUZIK
+	dongu_m.loop = true
+	_muzik = AudioStreamPlayer.new()
+	_muzik.stream = dongu_m
+	_muzik.volume_db = -30.0
+	add_child(_muzik)
+	_muzik.play()
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -45,6 +62,9 @@ func _ready() -> void:
 	_kalp.stream = _kalp_dongu()
 	_kalp.volume_db = -60.0
 	add_child(_kalp)
+
+func _process(delta: float) -> void:
+	_muzik.volume_db = move_toward(_muzik.volume_db, muzik_db, delta * 8.0)
 
 func cal(ad: String, db := 0.0, perde := 1.0, konum = null) -> void:
 	if not acik or not sesler.has(ad):
@@ -145,6 +165,16 @@ func _cift_tik() -> AudioStreamWAV:
 		var t2 := t - 0.14
 		var b := sin(TAU * 900.0 * t2) * exp(-t2 / 0.012) if t2 > 0.0 else 0.0
 		o[i] = (a + b) * 0.45
+	return _wav(o)
+
+func _zil(sure: float) -> AudioStreamWAV:
+	var n := int(sure * HZ)
+	var o := PackedFloat32Array()
+	o.resize(n)
+	for i in n:
+		var t := float(i) / HZ
+		var vur := exp(-fmod(t, 0.045) * 45.0)      # çekicin iki çana hızlı vuruşu
+		o[i] = (sin(TAU * 2100.0 * t) + 0.6 * sin(TAU * 3170.0 * t)) * vur * 0.25 * minf((sure - t) * 20.0, 1.0)
 	return _wav(o)
 
 func _blip(f0: float, f1: float, sure: float) -> AudioStreamWAV:

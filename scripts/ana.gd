@@ -185,6 +185,7 @@ func _menu() -> void:
 	# arka planda yaşayan bir şehir
 	dunya = Dunya.new(tohum if tohum != 0 else 4242, 1)
 	dunya.oyuncular[0].olu = true
+	ses.muzik_db = -9.0
 	sahne.kur(dunya)
 	_menu_kamera = dunya.harita.baslangic
 	_temizle()
@@ -233,8 +234,11 @@ func _nasil() -> void:
 	var e := _ekran_boyu()
 	_panel(Rect2(e.x * 0.5 - 430, 60, 860, e.y - 120))
 	_etiket("Nasıl oynanır", Rect2(0, 80, e.x, 44), 34, P.KUM, kalin)
-	var m := "Amaç: dört telsiz pilini topla (üçü yanıp sönen sarı ışıklı dolaplarda; birini senden önce çantalı bir yağmacı kapmış, onu bul ve indir), şehrin öbür ucundaki tahliye pistine git, telsizle helikopter çağır, gelene kadar dayan ve piste bin. Pilot şafakta (05:00) kalkar: daha erken çağırırsan pistte daha uzun dayanman gerekir, beklersen yağmaya ve ısınmaya vaktin olur. Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur. Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al. Kış gecesi: dışarıda vücut ısın düşer, binada daha yavaş. Isı çubuğu biterse donarsın. Ara sıra tipi çıkar: uyarı gelince bir binaya ya da ateşin yanına sığın, zombiler de yavaşlar ve az görür. Varil ve sobaları 1 tahtayla yak, yanında ısın; ama ateşin sesi zombileri çeker. Sürü gelmeden önce uyarılırsın.\n\n1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · 1-4 ya da tekerlek silah\n\n2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah. Oyun kolu da olur.\n\nİki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat."
-	_etiket(m, Rect2(e.x * 0.5 - 400, 136, 800, e.y - 260), 18, P.KUM, null, HORIZONTAL_ALIGNMENT_LEFT)
+	var m := "Amaç: dört telsiz pilini topla (üçü yanıp sönen sarı ışıklı dolaplarda; birini senden önce çantalı bir yağmacı kapmış, onu bul ve indir), şehrin öbür ucundaki tahliye pistine git, telsizle helikopter çağır, gelene kadar dayan ve piste bin. Pilot şafakta (05:00) kalkar: daha erken çağırırsan pistte daha uzun dayanman gerekir, beklersen yağmaya ve ısınmaya vaktin olur. Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur. Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al. Kış gecesi: dışarıda vücut ısın düşer, binada daha yavaş. Isı çubuğu biterse donarsın. Ara sıra tipi çıkar: uyarı gelince bir binaya ya da ateşin yanına sığın. Tipide dışarıda kalan zombiler buz tutar: levyeyle tek vuruşta kırılır, ama yanında durursan nefesin buzunu çözer. Çalar saat at: zombiler seni bırakıp sese gider. Yanan varile uzaktan ateş edersen patlar. Varil ve sobaları 1 tahtayla yak, yanında ısın; ama ateşin sesi zombileri çeker. Sürü gelmeden önce uyarılırsın.\n\n1. oyuncu: WASD yürü · fare nişan · sol tık ateş · Shift koş · R doldur · E etkileşim (basılı tut) · Q sargı · G ya da sağ tık çalar saat · 1-4 ya da tekerlek silah\n\n2. oyuncu: oklar yürü (baktığın yöne nişan, yakındaki zombiye yardım) · Sağ Ctrl ya da Num 0 ateş · Sağ Shift ya da Num Enter koş · Enter ya da Num 1 etkileşim · Delete ya da Num 2 doldur · Page Down ya da Num 3 sargı · End ya da Num 5 silah · Home ya da Num 4 çalar saat. Oyun kolu da olur.\n\nİki kişide düşen arkadaşını 25 saniye içinde yanına gidip etkileşimi basılı tutarak kaldır. Esc: duraklat."
+	var yz := _etiket(m, Rect2(e.x * 0.5 - 400, 126, 800, e.y - 260), 15, P.KUM, null, HORIZONTAL_ALIGNMENT_LEFT)
+	yz.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	yz.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	yz.size = Vector2(800, e.y - 260)
 	_dugme("Geri", Rect2(e.x * 0.5 - 100, e.y - 120, 200, 48), _menu).grab_focus()
 
 func basla(n: int) -> void:
@@ -413,6 +417,7 @@ func _process(delta: float) -> void:
 	elif dunya.faz == "final" and dunya.final_sure < 12.0:
 		pervane = 1.0 - dunya.final_sure / 12.0
 	ses.dongu(pervane, dusuk)
+	ses.muzik_db = -7.0 if dunya.faz in ["final", "inis"] else (-10.0 if dunya.tipi > 0.0 else -14.0)
 	_ortam_sesi(delta)
 	if dunya.faz == "bitti":
 		_sonuc_bekle += delta
@@ -469,6 +474,17 @@ func _olaylar() -> void:
 			"yakti":
 				ses.cal("barikat", -6.0, 1.4, p)
 				ses.cal("doldur", -10.0, 0.6, p)
+			"saat":
+				ses.cal("saat", -4.0, 1.0, p)
+			"saat_atildi":
+				ses.cal("levye", -10.0, 1.4, p)
+			"buz_kirildi":
+				ses.cal("buz", 0.0, 1.8, p)
+				ses.cal("bos", -4.0, 1.6, p)
+			"buz_cozuldu":
+				ses.cal("buz", -10.0, 2.2, p)
+			"patladi":
+				ses.cal("patladi", 0.0, 1.0, p)
 			"tipi_uyari", "tipi":
 				ses.cal("suru", -8.0 if e["t"] == "tipi_uyari" else -3.0, 0.55)
 			"yagma_bos":

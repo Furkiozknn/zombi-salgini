@@ -317,8 +317,10 @@ func _esyalar() -> void:
 				e.append({"tur": "sargi", "n": 1})
 			elif r < 0.80:
 				e.append({"tur": "parca", "n": _rng.randi_range(1, 2)})
-			elif r < 0.96:
+			elif r < 0.91:
 				e.append({"tur": "tahta", "n": _rng.randi_range(1, 2)})
+			else:
+				e.append({"tur": "saat", "n": 1})
 	# telsiz pilleri: yolun üç bandında birer dolap
 	for bant in [[0.18, 0.42], [0.42, 0.68], [0.68, 0.95]]:
 		var aday := []

@@ -11,7 +11,7 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 
 ## Yapı
 - `scripts/sim/`: kurallar (sabit, harita üretici, komut, dunya). Görüntüden ve girdiden bağımsız, sabit adım.
-- `scripts/oyun/`: palet (renkler tek yerde), sahne (çizim, ışık, kamera), ses (kodla üretilen), arayuz, girdi.
+- `scripts/oyun/`: palet (renkler tek yerde), sahne (çizim, ışık, kamera), ses (efektler kodla üretilen, müzik `muzik/gece.ogg`), arayuz, girdi.
 - `scripts/ana.gd`: menü, koşu, duraklat, tezgâh, sonuç. `scripts/bot.gd`: test botu. `scripts/oto.gd`: ekran turu.
 
 ## İçerik (ilk prototip)
@@ -23,6 +23,21 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 ## Kış güncellemesi (19.12.2026)
 - Isı, varil/soba ateşleri, tipi, yağmacı zombi (4. pil), şafak saati; harita 124x80.
 - README'de "üç pil" ve "75 saniye" geçiyor; artık dört pil ve şafağa göre 75-240 sn (README ana oturumun).
+
+## Buz ve gürültü güncellemesi, v0.3.0 (22.12.2026)
+- **Donmuş zombi:** tipide dışarıda kalan yürüyen ve koşucular 7-18 sn sonra buz tutar; sokaktakilerin yaklaşık %22'si baştan
+  donmuş. Levye tek vuruşta kırar (%25 parça). Oyuncu yanında 3,5 sn, ateş 3 sn, tipi bitince 6-16 sn içinde çözer.
+- **Çalar saat:** herkeste 1, dolaplardan çıkar (en çok 3). 7 sn çalar; 460 px içindeki zombiler ona gider, oyuncunun
+  75 px yakınındakiler kanmaz.
+- **Yanan varil** vurulunca patlar (135 px, oyuncuya da hasar), bir daha yakılamaz. 60 px'ten yakından atılan mermi patlatmaz.
+- **Müzik:** CC0 döngü; menüde orta, yolda kısık, finalde yüksek. "Ses: Kapalı" müziği de durdurur.
+- **Düzeltilen hatalar (v0.2.0'da da vardı):** sahnedeki arka plan dikdörtgeni fareyi yuttuğu için nişan ve tekerlek
+  çalışmıyordu; "Nasıl oynanır" metni panelden taşıyordu; levye yazısı envanter satırına biniyordu.
+- **Testler:** 65/65. Adım süresi eskiyle aynı (yan yana 3,1 ve 3,2 ms).
+- **Denge** (bot, tohum 11/23/37, eski → yeni): sıradan 1/3 → 2/3 kurtuluş, 7:37 → 8:08; acemi 0/3 → 0/3, 2:50 → 3:54.
+  Diğer altı profil yeni sürümde ölçülmedi.
+- **Web** (960x540, gerçek tuş ve fare): hata 0, müzik çalıyor ve döngüye giriyor. Aşırı yüklü makinede eski de yeni de 8 FPS;
+  boş makinede web FPS'i ölçülmedi.
 
 ## Çevrimiçi için not
 - `Dunya.adim(dt, komutlar)` yalnız `Komut` alır; ev sahibi dünyayı koşturur, istemciler `Komut.sozluk()` gönderir.
@@ -39,8 +54,8 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 
 ## Denenmeyenler / bilinen eksikler
 - İnsan eliyle uzun oynanış yapılmadı; süre ve zorluk yalnız botla ölçüldü (bot koşuları 10-15 dk hedefinin altında).
-- Web dışa aktarımı ve tarayıcıda çalışma denenmedi (Çıkış web'de gizli, kod hazır). Oyun kolu gerçek cihazla denenmedi.
-- Ses yalnız kodla üretildi; kulakla dinlenmedi. Yeni ateş/tipi sesleri mevcut seslerden türetildi.
+- Oyun kolu gerçek cihazla denenmedi.
+- Sesler ve müzik kulakla dinlenmedi. Yeni ateş/tipi sesleri mevcut seslerden türetildi.
 
 ## Son yedek
 zombi-salgini_20261219-040606_kis-guncellemesi.zip

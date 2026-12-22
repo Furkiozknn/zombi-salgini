@@ -53,6 +53,8 @@ func komut(d, dt: float) -> Komut:
 	var td := INF
 	var kovalayan := 0
 	for z in d.zombiler:
+		if z.donuk:
+			continue
 		var dd: float = z.p.distance_to(o.p)
 		if z.durum == 2 and dd < 360.0:
 			kovalayan += 1
@@ -122,6 +124,9 @@ func komut(d, dt: float) -> Komut:
 			k.nisan = git
 		if o.silah > 0 and o.sarjor[o.silah] < S.SILAHLAR[o.silah]["sarjor"] * 0.6 and o.doldurma <= 0.0:
 			k.doldur = true
+	# kalabalık kovalıyorsa çalar saati arkaya at
+	if o.saat_n > 0 and kovalayan >= 4 and d.saatler.is_empty() and _rng.randf() < 0.05 * ayar["dikkat"]:
+		k.firlat = true
 	_onceki_ates = k.ates_bas or (k.ates and S.SILAHLAR[o.silah]["otomatik"])
 	# sargı
 	if o.can < o.can_max * ayar["sargi_esik"] and o.sargi_n > 0 and (tehdit == null or td > 160.0):

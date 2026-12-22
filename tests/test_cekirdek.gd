@@ -25,6 +25,10 @@ func _init() -> void:
 	_esya_testi()
 	_kis_testi()
 	_yagmaci_testi()
+	_buz_testi()
+	_saat_testi()
+	_varil_testi()
+	_fare_testi()
 	_hiz_testi()
 	print("SONUC: %d gecti, %d kaldi" % [gecti, kaldi])
 	quit()
@@ -343,6 +347,112 @@ func _kis_testi() -> void:
 	a0["kalan"] = 0.05
 	d.adim(0.1, [bos])
 	bekle(float(a0["kalan"]) <= 0.0 and not d.yanan_ates_yakin(a0["p"]) or d.atesler.size() > 1 and d.yanan_ates_yakin(a0["p"]), "ates suresi bitince soner")
+
+## Dışarıda, çevresi açık bir nokta (ateşlerden uzak).
+func _genis_yer(d) -> Vector2:
+	for y in range(4, S.H - 4):
+		for x in range(4, S.W - 14):
+			var ok := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 11):
+					var tt: int = d.harita.t(x + dx, y + dy)
+					if S.kati(tt) or S.ic_mi(tt):
+						ok = false
+			var p: Vector2 = d.harita.merkez(Vector2i(x, y))
+			for a in d.atesler:
+				if (a["p"] as Vector2).distance_to(p) < 500.0:
+					ok = false
+			if ok:
+				return p
+	return Vector2(-1, -1)
+
+func _buz_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	var yer := _genis_yer(d)
+	bekle(yer.x > 0.0, "acik yer bulundu")
+	o.p = yer
+	var z = d._zombi_ekle(yer + Vector2(250, 0), 0, 0)
+	d.tipi = 60.0
+	for i in 60 * 19:
+		d._buz_adim(z, 1.0 / 60.0)
+	bekle(z.donuk, "tipide disaridaki zombi buz tutar")
+	var p0: Vector2 = z.p
+	for i in 30:
+		d._zombi_adim(z, 1.0 / 60.0)
+	bekle(z.p == p0, "donuk zombi kipirdamaz")
+	# nefes çözer
+	o.p = z.p + Vector2(-60, 0)
+	for i in 60 * 4:
+		d._buz_adim(z, 1.0 / 60.0)
+		if not z.donuk:
+			break
+	bekle(not z.donuk, "yaninda durunca cozulur")
+	# levye kırar
+	z.donuk = true
+	z.coz = 0.0
+	z.can = 5.0
+	o.silah = 0
+	o.p = z.p + Vector2(-34, 0)
+	o.yon = Vector2.RIGHT
+	d._vur(o)
+	bekle(not d.zombiler.has(z), "levye donmusu tek vurusta kirar")
+	var iri = d._zombi_ekle(yer + Vector2(250, 0), 2, 0)
+	for i in 60 * 19:
+		d._buz_adim(iri, 1.0 / 60.0)
+	bekle(not iri.donuk, "iri donmaz")
+
+func _saat_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	o.p = _genis_yer(d)
+	o.yon = Vector2.RIGHT
+	var z = d._zombi_ekle(o.p + Vector2(120, 20), 0, 2)
+	var k := Komut.new()
+	k.nisan = Vector2.RIGHT
+	k.firlat = true
+	d.adim(1.0 / 60.0, [k])
+	bekle(d.saatler.size() == 1 and o.saat_n == 0, "saat atildi")
+	bekle((d.saatler[0]["p"] as Vector2).distance_to(o.p) > 200.0, "saat uzaga dustu")
+	k.firlat = false
+	for i in 120:
+		d.adim(1.0 / 60.0, [k])
+	bekle(z.durum == 1 and z.p.distance_to(d.saatler[0]["p"]) < z.p.distance_to(o.p), "zombi oyuncuyu birakip saate gider")
+	for i in 60 * 7:
+		d.adim(1.0 / 60.0, [k])
+	bekle(d.saatler.is_empty(), "saat susar")
+
+func _varil_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	var yer := _genis_yer(d)
+	d.atesler = [{"p": yer + Vector2(260, 0), "tur": "varil", "kalan": 50.0}]
+	o.p = yer
+	o.yon = Vector2.RIGHT
+	o.silah = 1
+	var z = d._zombi_ekle(yer + Vector2(300, 40), 0, 0)
+	var can0: float = o.can
+	d._ates(o)
+	bekle(d.atesler[0].has("patladi") and not d.zombiler.has(z), "yanan varil vurulunca patlar ve yakindakini oldurur")
+	bekle(o.can == can0, "uzaktaki oyuncu zarar gormez")
+	o.p = yer + Vector2(240, 0)
+	o.tahta = 1
+	bekle(d.etkilesim_hedefi(o).get("tur", "") != "yak", "patlamis varil yakilamaz")
+	d.atesler = [{"p": yer + Vector2(260, 0), "tur": "varil", "kalan": 50.0}]
+	d._ates(o)
+	bekle(not d.atesler[0].has("patladi"), "dibinden atilan mermi varili patlatmaz")
+
+## Sahnedeki hiçbir arka plan öğesi fareyi yutmamalı (yutarsa fareyle nişan çalışmaz).
+func _fare_testi() -> void:
+	var sahne = load("res://scripts/oyun/sahne.gd").new()
+	root.add_child(sahne)
+	sahne.kur(Dunya.new(3, 1))
+	var yutan := 0
+	for c in sahne.find_children("*", "Control", true, false):
+		if c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			yutan += 1
+	bekle(yutan == 0, "sahne fareyi yutmaz")
+	sahne.free()
 
 func _yagmaci_testi() -> void:
 	var d := _bos_dunya()

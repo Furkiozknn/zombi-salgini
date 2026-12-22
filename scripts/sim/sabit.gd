@@ -90,6 +90,25 @@ const ISI_TIPI_IC := 0.55
 const TIPI_ZOMBI_HIZ := 0.75
 const TIPI_GORUS := 230.0
 
+# donmuş zombiler: tipide dışarıda kalan yürüyen ve koşucular buz tutar; levye tek vuruşta kırar
+const DONMA_SURE := [7.0, 18.0]  # tipi başladıktan sonra donma anı
+const COZULME_SURE := [6.0, 16.0] # tipi bitince çözülme anı
+const COZ_ATES := 3.0            # ateş yanında çözülme süresi
+const COZ_NEFES := 3.5           # oyuncu bu kadar yanında durursa çözülür
+const NEFES_R := 85.0
+const HEYKEL_ORAN := 0.22        # başlangıçta sokakta donmuş zombi payı
+# çalar saat: atılınca çalar, zombiler oyuncuyu bırakıp ona gider
+const SAAT_MENZIL := 300.0
+const SAAT_SURE := 7.0
+const SAAT_R := 460.0
+const SAAT_YAKIN := 75.0         # bu kadar yakındaki zombi saate kanmaz
+const SAAT_EN_COK := 3
+# yanan varile ateş edilince patlar
+const PATLAMA_R := 135.0
+const PATLAMA_HASAR := 16.0
+const PATLAMA_OYUNCU := 34.0
+const PATLAMA_GUVENLI := 60.0    # varilin dibinden atılan mermi üstünden geçer
+
 # geliştirmeler (güvenli evdeki tezgâh)
 const GELISTIRME_FIYAT := 3
 const GELISTIRMELER := [
