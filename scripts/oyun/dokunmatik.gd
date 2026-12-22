@@ -239,8 +239,8 @@ func _ciz() -> void:
 		_c.draw_rect(Rect2(Vector2.ZERO, b), Color(0.05, 0.05, 0.08, 0.93))
 		var y := b.y * 0.5
 		_c.draw_rect(Rect2(b.x * 0.5 - 150, y - 330, 300, 160), Color(1, 1, 1, 0.9), false, 10.0)
-		_c.draw_string(f, Vector2(0, y), "Telefonu yan çevir", HORIZONTAL_ALIGNMENT_CENTER, b.x, 92, Color.WHITE)
-		_c.draw_string(f, Vector2(0, y + 90), "ya da dokun: tam ekran", HORIZONTAL_ALIGNMENT_CENTER, b.x, 56, Color(1, 1, 1, 0.65))
+		_c.draw_string(f, Vector2(0, y), tr("Telefonu yan çevir"), HORIZONTAL_ALIGNMENT_CENTER, b.x, 92, Color.WHITE)
+		_c.draw_string(f, Vector2(0, y + 90), tr("ya da dokun: tam ekran"), HORIZONTAL_ALIGNMENT_CENTER, b.x, 56, Color(1, 1, 1, 0.65))
 		return
 	if not aktif:
 		return
@@ -257,5 +257,5 @@ func _ciz() -> void:
 		_c.draw_circle(d["p"], r, Color(1, 1, 1, 0.45) if b2 else Color(0, 0, 0, 0.38))
 		_c.draw_arc(d["p"], r, 0, TAU, 40, Color(1, 1, 1, 0.6), 3.0, true)
 		var boy := 30 if r > 70.0 else 23
-		_c.draw_string_outline(f, d["p"] + Vector2(-r, boy * 0.36), d["ad"], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, boy, 6, Color(0, 0, 0, 0.6))
-		_c.draw_string(f, d["p"] + Vector2(-r, boy * 0.36), d["ad"], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, boy, Color.WHITE)
+		_c.draw_string_outline(f, d["p"] + Vector2(-r, boy * 0.36), tr(d["ad"]), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, boy, 6, Color(0, 0, 0, 0.6))
+		_c.draw_string(f, d["p"] + Vector2(-r, boy * 0.36), tr(d["ad"]), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, boy, Color.WHITE)

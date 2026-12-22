@@ -63,3 +63,7 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 ## Dokunmatik (v0.4.0, 22.12.2026)
 - `dokunmatik.gd` dokunuşu klavye tuşuna çevirir; düğmeler `ana.gd`/`main.gd` içindeki `_dokun_duzen` ile seçilir. Üretilen tuşlar `ekran_tusu` meta işareti taşır (cihaz no değiştirilirse InputMap eşleşmez).
 - 844x390 ve dik ekran benzetiminde denendi; gerçek telefonda denenmedi.
+
+## Dil, ses, paylaşma (v0.5.0, 22.12.2026)
+- dokunmatik.gd ile aynı klasördeki `ortak.gd`, `dil.gd`, `ceviri.gd`. Kodda Türkçe metin anahtardır; yeni metin ekleyince `ceviri` tablosuna İngilizcesi de eklenir (`#` sayı, `{}` herhangi metin, sıra aynı kalmalı).
+- Çevrilmemiş metinler: `godot --path . -- --dil=en` kapanırken `EKSIK` satırı yazar.

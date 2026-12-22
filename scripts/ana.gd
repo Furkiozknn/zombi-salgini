@@ -39,6 +39,7 @@ var _fark_ses := 0.0
 var _menu_kamera := Vector2.ZERO
 
 var dokun: CanvasLayer           # telefon tuşları
+var ortak: CanvasLayer             # dil, ses seviyesi, paylaşma
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(P.GECE_0)
@@ -73,6 +74,12 @@ func _ready() -> void:
 	dokun.kos_tusu = KEY_SHIFT
 	dokun.fare_gecir = false
 	add_child(dokun)
+	ortak = preload("res://scripts/oyun/ortak.gd").new()
+	ortak.adres = "https://furkiozknn.github.io/zombi-salgini/"
+	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
+	ortak.paylas = _paylas_metni
+	ortak.kose = Vector2(1, 1)
+	add_child(ortak)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oto="):
 			oto_mod = a.substr(6)
@@ -356,6 +363,17 @@ func _sure(sn: float) -> String:
 	return "%d:%02d" % [int(sn) / 60, int(sn) % 60]
 
 # ------------------------------------------------------------------ girdi
+
+## Oyun sonunda paylaşılacak cümle.
+func _paylas_metni() -> String:
+	if durum != "sonuc" or oto_mod != "" or profil_mod != "":
+		return ""
+	var n := 0
+	for o in dunya.oyuncular:
+		n += o.oldurme
+	if dunya.sonuc == "kurtuldu":
+		return "Zombi Salgını'ndan %s sürede kurtuldum, %d zombi indirdim. Sen kaçabilir misin?" % [_sure(dunya.zaman), n]
+	return "Zombi Salgını'nda %d zombi indirdim ama kaçamadım. Sen kaçabilir misin?" % n
 
 ## Telefonda ekranda görünecek tuşlar.
 func _dokun_duzen() -> Array:

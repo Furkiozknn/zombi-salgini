@@ -1,0 +1,152 @@
+extends CanvasLayer
+## Oyunların ortak köşesi: dil (Türkçe/English), genel ses seviyesi ve oyun sonunda skor paylaşma.
+## Web'de seçim tarayıcıda saklanır ve bütün oyunlarda geçerlidir; masaüstünde user://ortak.cfg.
+
+const Dil := preload("dil.gd")
+const Ceviri := preload("ceviri.gd")
+
+var menude := Callable()         # () -> bool: dil ve ses düğmeleri görünsün
+var paylas := Callable()         # () -> String: paylaşılacak skor cümlesi ("" ise düğme yok)
+var adres := ""                  # paylaşılan bağlantı
+var kose := Vector2(1, 0)        # düğmelerin köşesi (0-1)
+var pay_yeri := Vector2(1, 1)  # paylaş düğmesinin yeri (0-1)
+var ingilizce := false
+var ses := 1.0
+var dil := Dil.new()
+
+var _kutu: HBoxContainer
+var _dil_d: Button
+var _ses_y: Label
+var _pay_d: Button
+var _pay_t := 0.0
+
+
+func _init() -> void:
+	layer = 80
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	dil.kur(Ceviri.TABLO)
+
+
+func _ready() -> void:
+	_kutu = HBoxContainer.new()
+	_kutu.add_theme_constant_override("separation", 6)
+	add_child(_kutu)
+	_dil_d = _dugme("", func() -> void: dil_sec(not ingilizce))
+	_dugme("-", func() -> void: ses_sec(ses - 0.1))
+	_ses_y = Label.new()
+	_ses_y.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_ses_y.custom_minimum_size.x = 104
+	_ses_y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ses_y.add_theme_font_size_override("font_size", 19)
+	_ses_y.add_theme_color_override("font_color", Color.WHITE)
+	_ses_y.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_ses_y.add_theme_constant_override("outline_size", 6)
+	_kutu.add_child(_ses_y)
+	_dugme("+", func() -> void: ses_sec(ses + 0.1))
+	_pay_d = _dugme("", _paylas, self)
+	_pay_d.visible = false
+	_kutu.visible = false
+	var varsayilan := "tr" if OS.get_locale_language() == "tr" else "en"
+	dil_sec(_oku("dil", varsayilan) == "en" or "--dil=en" in OS.get_cmdline_user_args(), false)
+	ses_sec(float(_oku("ses", "1")), false)
+
+
+## `-- --dil=en` ile açılırsa kapanırken çevrilmemiş metinleri yazar (çeviri denetimi).
+func _exit_tree() -> void:
+	if "--dil=en" in OS.get_cmdline_user_args():
+		for s: String in dil.eksik:
+			print("EKSIK ", JSON.stringify(s))
+	TranslationServer.remove_translation(dil)
+
+
+func _dugme(metin: String, is_: Callable, ana: Node = null) -> Button:
+	var b := Button.new()
+	b.text = metin
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(46, 42)
+	b.add_theme_font_size_override("font_size", 19)
+	for d in ["normal", "hover", "pressed"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.09, 0.1, 0.14, 0.82) if d == "normal" else Color(0.25, 0.28, 0.36, 0.95)
+		s.border_color = Color(1, 1, 1, 0.45)
+		s.set_border_width_all(2)
+		s.set_corner_radius_all(8)
+		s.content_margin_left = 14
+		s.content_margin_right = 14
+		b.add_theme_stylebox_override(d, s)
+	for r in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(r, Color.WHITE)
+	b.pressed.connect(is_)
+	(ana if ana != null else _kutu).add_child(b)
+	return b
+
+
+func _process(dt: float) -> void:
+	var b := get_viewport().get_visible_rect().size
+	_kutu.visible = menude.is_valid() and menude.call()
+	if _kutu.visible:
+		_kutu.size = Vector2.ZERO
+		_kutu.position = (b - _kutu.size) * kose + Vector2(14, 14) * (Vector2.ONE - kose * 2.0)
+	var metin: String = paylas.call() if paylas.is_valid() else ""
+	_pay_d.visible = metin != ""
+	_pay_t = maxf(0.0, _pay_t - dt)
+	if _pay_d.visible:
+		_pay_d.text = ("Copied" if ingilizce else "Kopyalandı") if _pay_t > 0.0 else ("Share score" if ingilizce else "Skoru paylaş")
+		_pay_d.size = Vector2.ZERO
+		_pay_d.position = (b - _pay_d.size) * pay_yeri + Vector2(14, 14) * (Vector2.ONE - pay_yeri * 2.0)
+
+
+func dil_sec(en: bool, yaz := true) -> void:
+	ingilizce = en
+	TranslationServer.remove_translation(dil)
+	if en:
+		TranslationServer.add_translation(dil)
+	TranslationServer.set_locale("en" if en else "tr")
+	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+	_dil_d.text = "Türkçe" if en else "English"
+	_ses_yaz()
+	if yaz:
+		_sakla("dil", "en" if en else "tr")
+
+
+func ses_sec(v: float, yaz := true) -> void:
+	ses = clampf(snappedf(v, 0.1), 0.0, 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(ses * ses, 0.00001)))
+	_ses_yaz()
+	if yaz:
+		_sakla("ses", str(ses))
+
+
+func _ses_yaz() -> void:
+	_ses_y.text = ("Volume %d" if ingilizce else "Ses %d") % roundi(ses * 10.0)
+
+
+func _oku(ad: String, yoksa: String) -> String:
+	if OS.has_feature("web"):
+		var v: Variant = JavaScriptBridge.eval("(()=>{try{return localStorage.getItem('fo_%s')||''}catch(e){return ''}})()" % ad, true)
+		return str(v) if v is String and v != "" else yoksa
+	var c := ConfigFile.new()
+	return str(c.get_value("ortak", ad, yoksa)) if c.load("user://ortak.cfg") == OK else yoksa
+
+
+func _sakla(ad: String, deger: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("try{localStorage.setItem('fo_%s','%s')}catch(e){}" % [ad, deger], true)
+		return
+	var c := ConfigFile.new()
+	c.load("user://ortak.cfg")
+	c.set_value("ortak", ad, deger)
+	c.save("user://ortak.cfg")
+
+
+## Telefonda paylaşma menüsü, bilgisayarda panoya kopyalama.
+func _paylas() -> void:
+	var metin := tr(paylas.call())
+	_pay_t = 2.0
+	if not OS.has_feature("web"):
+		DisplayServer.clipboard_set(metin + " " + adres)
+		return
+	JavaScriptBridge.eval("""(async()=>{const t=%s,u=%s,s=t+' '+u;
+if(navigator.share&&matchMedia('(pointer: coarse)').matches){try{await navigator.share({text:t,url:u});return}catch(e){if(e.name==='AbortError')return}}
+try{await navigator.clipboard.writeText(s)}catch(e){const a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}})()""" % [JSON.stringify(metin), JSON.stringify(adres)], true)

@@ -119,6 +119,7 @@ func _ekran(p: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * p
 
 func _yaz(m: String, p: Vector2, boy: int, renk: Color, hiza := HORIZONTAL_ALIGNMENT_LEFT, gen := -1.0) -> void:
+	m = tr(m)
 	draw_string_outline(yazi, p, m, hiza, gen, boy, 4, Color(0, 0, 0, 0.6))
 	draw_string(yazi, p, m, hiza, gen, boy, renk)
 
@@ -187,9 +188,9 @@ func _draw() -> void:
 			metin = "Helikopter indi: hepiniz piste!"
 	if dunya.faz == "yol":
 		var saat_m: String = "Saat %s  ·  pilot şafakta (05:00) kalkar" % dunya.saat_metni() if dunya.zaman < S.SAFAK else "Saat %s  ·  şafak söktü, pilot hazır" % dunya.saat_metni()
-		var sg := yazi.get_string_size(saat_m, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var sg := yazi.get_string_size(tr(saat_m), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		_yaz(saat_m, Vector2(ek.x - 20 - sg, 30), 15, P.SOLUK)
-	var gen := yazi.get_string_size(metin, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
+	var gen := yazi.get_string_size(tr(metin), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
 	_panel(Rect2(ek.x * 0.5 - gen * 0.5, 14, gen, 38))
 	_yaz(metin, Vector2(ek.x * 0.5 - gen * 0.5, 40), 20, P.FENER if dunya.faz != "yol" else P.KUM, HORIZONTAL_ALIGNMENT_CENTER, gen)
 	_kenar_oku(_ekran(hedef), P.FENER if dunya.faz != "yol" else P.KUM, 14.0)
@@ -211,7 +212,7 @@ func _draw() -> void:
 	if dunya.tipi > 0.0 or dunya.tipi_uyari_verildi:
 		var tm := "TİPİ: içeriye ya da ateşin yanına sığın  ·  %d sn" % int(ceil(dunya.tipi)) if dunya.tipi > 0.0 else "Tipi geliyor: %d sn içinde sığınak bul" % int(ceil(dunya.tipi_sayac))
 		var ty := 62.0 if _suru_t <= 0.0 else 108.0
-		var tg := yazi.get_string_size(tm, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
+		var tg := yazi.get_string_size(tr(tm), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
 		_panel(Rect2(ek.x * 0.5 - tg * 0.5, ty, tg, 36))
 		_yaz(tm, Vector2(ek.x * 0.5 - tg * 0.5, ty + 25), 20, P.AYAZ, HORIZONTAL_ALIGNMENT_CENTER, tg)
 	# etkileşim ipuçları
@@ -233,7 +234,7 @@ func _draw() -> void:
 			"yak": ad = "Ateş yak (1 tahta)"
 		var sp := _ekran(o.p) + Vector2(0, -48)
 		var t2 := "%s  %s" % [tus, ad]
-		var w := yazi.get_string_size(t2, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
+		var w := yazi.get_string_size(tr(t2), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
 		_panel(Rect2(sp.x - w * 0.5, sp.y - 20, w, 28))
 		_yaz(t2, Vector2(sp.x - w * 0.5, sp.y), 16, P.KUM, HORIZONTAL_ALIGNMENT_CENTER, w)
 	# nişangâh

@@ -1,5 +1,7 @@
 # Zombi Salgını
 
+*English:* free browser game, [play it here](https://furkiozknn.github.io/zombi-salgini/). The menu has a Türkçe/English button.
+
 Üstten görünümlü gece şehri hayatta kalma koşusu. Her koşuda yeni bir kış şehri: dört telsiz pilini bul, soğukta
 donmadan şehrin öbür ucundaki tahliye pistine ulaş, helikopteri çağır, gelene kadar dayan ve bin. Tek kişi ya da iki kişi aynı ekranda.
 
@@ -68,6 +70,7 @@ Zorluk yalnız botla ölçüldü: sekiz bot profilinden üçü kurtuldu. Gerçek
 
 ## Sürüm
 
+- `v0.5.0`: İngilizce arayüz (menüdeki düğme), genel ses seviyesi ve oyun sonunda skor paylaşma.
 - `v0.4.0`: telefon ve tablette ekran tuşları (yön çubuğu, düğmeler, duraklatma).
 - `v0.1.0`: ilk sürüm. Gece şehri, üç pil ve tahliye, üç silah ve levye, üç zombi türü, barikat, sürüler, bir ya da iki kişi aynı ekranda.
 - `v0.3.0`: buz ve gürültü. Tipide donan zombiler, atılan çalar saat, patlayan variller, müzik. Düzeltme: fareyle nişan ve tekerlekle silah değiştirme çalışmıyordu.
