@@ -43,8 +43,9 @@ const g=Object.getOwnPropertyDescriptor(window,'devicePixelRatio')?.get,a=()=>g?
 Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>Math.min(a(),[2,1.15,0.8][o.k])})})()"""
 
 ## Android geri tuşu oyun sırasında sayfayı kapatmaz, oyunu durdurur. Menüde ve durdurulmuşken geri tuşu olağan çalışır.
-const GERI := """(()=>{if(window.foGeri)return;const g=window.foGeri={oyun:false,dok:false,cb:null};
-addEventListener('touchend',()=>{g.dok=true;if(g.oyun&&!(history.state&&history.state.fo))try{history.pushState({fo:1},'')}catch(e){}},{capture:true,passive:true});
+const GERI := """(()=>{if(window.foGeri)return;let o=false;const it=()=>{if(o&&!(history.state&&history.state.fo))try{history.pushState({fo:1},'')}catch(e){}};
+const g=window.foGeri={get oyun(){return o},set oyun(v){o=v;if(g.dok)it()},dok:false,cb:null};
+addEventListener('touchend',()=>{g.dok=true;it()},{capture:true,passive:true});
 const dur=()=>{if(g.oyun&&g.dok&&g.cb)g.cb()};addEventListener('popstate',dur);
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)dur()})})()"""
 

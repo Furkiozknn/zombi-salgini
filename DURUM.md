@@ -83,3 +83,6 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.6.4 (22.12.2026)
 - Tablette akıcılık: çizim ve zombi hesabı hafifledi, yavaş aygıtta çözünürlük kendiliğinden iner (Görüntü: Otomatik / Net / Hafif). Harita kenarında oyuncu düğmelerin altında kalmaz, dışarısı ormandır. Dik tutunca uyarı oyunu durdurur ve oyuna girmeyi engellemez, Android geri tuşu duraklatır, menüde sürüm yazar.
+
+## v0.6.5 (22.12.2026)
+- Android geri tuşu oyun başlar başlamaz da duraklatır, sayfadan çıkarmaz.
