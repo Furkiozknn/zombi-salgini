@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.6.1`: itch.io tam ekran düğmesi sağ alttaki ses ve paylaş düğmelerini örtmüyor.
 - `v0.6.0`: dört karakter, her telsiz pilinde üç karttan birini seçme (10 kart), sessiz yay ve iki yeni zombi (Çığırtkan, Ayaz).
 - `v0.5.0`: İngilizce arayüz (menüdeki düğme), genel ses seviyesi ve oyun sonunda skor paylaşma.
 - `v0.4.0`: telefon ve tablette ekran tuşları (yön çubuğu, düğmeler, duraklatma).

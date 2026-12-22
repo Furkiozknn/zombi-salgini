@@ -8,6 +8,7 @@ const Ceviri := preload("ceviri.gd")
 var menude := Callable()         # () -> bool: dil ve ses düğmeleri görünsün
 var paylas := Callable()         # () -> String: paylaşılacak skor cümlesi ("" ise düğme yok)
 var adres := ""                  # paylaşılan bağlantı
+var _cerceve: bool = OS.has_feature("web") and bool(JavaScriptBridge.eval("window.self !== window.top"))
 var kose := Vector2(1, 0)        # düğmelerin köşesi (0-1)
 var pay_yeri := Vector2(1, 1)  # paylaş düğmesinin yeri (0-1)
 var ingilizce := false
@@ -84,17 +85,19 @@ func _dugme(metin: String, is_: Callable, ana: Node = null) -> Button:
 
 func _process(dt: float) -> void:
 	var b := get_viewport().get_visible_rect().size
+	# itch.io çerçevesinde sağ alt köşeyi tam ekran düğmesi kaplar: oradaki düğmeler sola kayar.
+	var bos := Vector2(b.x * 0.058, 0) if _cerceve else Vector2.ZERO
 	_kutu.visible = menude.is_valid() and menude.call()
 	if _kutu.visible:
 		_kutu.size = Vector2.ZERO
-		_kutu.position = (b - _kutu.size) * kose + Vector2(14, 14) * (Vector2.ONE - kose * 2.0)
+		_kutu.position = (b - _kutu.size) * kose + Vector2(14, 14) * (Vector2.ONE - kose * 2.0) - bos * floorf(kose.x * kose.y)
 	var metin: String = paylas.call() if paylas.is_valid() else ""
 	_pay_d.visible = metin != ""
 	_pay_t = maxf(0.0, _pay_t - dt)
 	if _pay_d.visible:
 		_pay_d.text = ("Copied" if ingilizce else "Kopyalandı") if _pay_t > 0.0 else ("Share score" if ingilizce else "Skoru paylaş")
 		_pay_d.size = Vector2.ZERO
-		_pay_d.position = (b - _pay_d.size) * pay_yeri + Vector2(14, 14) * (Vector2.ONE - pay_yeri * 2.0)
+		_pay_d.position = (b - _pay_d.size) * pay_yeri + Vector2(14, 14) * (Vector2.ONE - pay_yeri * 2.0) - bos * floorf(pay_yeri.x * pay_yeri.y)
 
 
 func dil_sec(en: bool, yaz := true) -> void:
