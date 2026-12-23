@@ -251,7 +251,12 @@ func _draw() -> void:
 			draw_rect(Rect2(ek.x - w2, 0, w2, ek.y), c2)
 	# oyuncu panelleri
 	for o in dunya.oyuncular:
-		if dokunmatik:              # ekran tuşlarının arasında, okunacak boyda
+		if dokunmatik and o.no == 2:      # sol üst köşe, duraklat düğmesinin solu
+			var ol := minf(1.0, (ek.x * 0.3 - 62.0) / 384.0)
+			draw_set_transform(Vector2(16, 14), 0.0, Vector2(ol, ol))
+			_oyuncu_paneli(o, Vector2.ZERO)
+			draw_set_transform(Vector2.ZERO)
+		elif dokunmatik:            # ekran tuşlarının arasında, okunacak boyda
 			draw_set_transform(Vector2(ek.x * 0.5 - 430.0, ek.y - 172.0), 0.0, Vector2(1.7, 1.7))
 			_oyuncu_paneli(o, Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO)

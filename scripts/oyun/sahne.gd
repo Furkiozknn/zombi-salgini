@@ -9,6 +9,7 @@ const Zemin = preload("res://scripts/oyun/zemin.gd")
 const Atlas = preload("res://scripts/oyun/atlas.gd")
 
 const FENER_GUC := 0.82
+const KONI := Rect2i(108, 54, 148, 148)      # fener dokusunun dolu yeri (256'lık karede)
 
 var dunya
 var kamera: Camera2D
@@ -54,7 +55,7 @@ static var _yuvarlak_doku: Texture2D
 func kur(d) -> void:
 	dunya = d
 	for c in get_children():
-		if c != _atlas:
+		if c != _atlas and c != _orman:
 			c.queue_free()
 	if _atlas == null:
 		_atlas = Atlas.pisir()
@@ -101,6 +102,7 @@ func kur(d) -> void:
 		var f := PointLight2D.new()
 		f.texture = _koni_doku
 		f.texture_scale = 4.6
+		f.offset = (Vector2(KONI.get_center()) - Vector2(128, 128)) * f.texture_scale
 		f.color = P.FENER
 		f.energy = FENER_GUC
 		f.shadow_enabled = true
@@ -213,32 +215,54 @@ func dokunmatik_pay(acik: bool) -> void:
 	kamera.limit_right = S.W * S.T + p.x
 	kamera.limit_bottom = S.H * S.T + p.y
 
-## Haritanın çevresi: karlı orman. Dört öbek bir kez kurulur, sırayla kullanılır.
-static var _orman: Array = []
+## Haritanın çevresi: karlı orman. Dört öbek bir kez resme çizilir, sırayla kullanılır (ağaçlar tek tek çizilince her biri fener ışığını yeniden hesaplatıyordu).
+const ORMAN_B := 256
+var _orman: SubViewport
+func _orman_pisir() -> SubViewport:
+	var B := ORMAN_B
+	var vp := SubViewport.new()
+	vp.size = Vector2i(B, B) * 4      # 2x2 öbek, iki kat sık
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var g := RandomNumberGenerator.new()
+	g.seed = 4242
+	var k := Kayit.new()
+	k.draw_rect(Rect2(0, 0, B * 2, B * 2), P.CIM.darkened(0.25))
+	for n in 4:
+		for i in 9:
+			var m := Vector2(g.randf_range(20, B - 20), g.randf_range(20, B - 20))
+			var r := g.randf_range(17.0, 26.0)
+			m = m.clamp(Vector2.ONE * r * 1.15, Vector2(B - 10 - r * 0.8, B - 14 - r * 0.8).min(Vector2.ONE * (B - r * 1.15)))      # öbekten taşmaz
+			Zemin.cam(k, Vector2(n % 2, n / 2) * B + m, r, g)
+	var mi := MeshInstance2D.new()
+	mi.mesh = k.ag()
+	mi.scale = Vector2(2, 2)
+	vp.add_child(mi)
+	return vp
+
 func _orman_ciz() -> void:
-	var B := 256
-	if _orman.is_empty():
-		var g := RandomNumberGenerator.new()
-		g.seed = 4242
-		for n in 4:
-			var k := Kayit.new()
-			for i in 9:
-				Zemin.cam(k, Vector2(g.randf_range(20, B - 20), g.randf_range(20, B - 20)), g.randf_range(17.0, 26.0), g)
-			_orman.append(k.ag())
+	var B := ORMAN_B
+	if _orman == null:
+		_orman = _orman_pisir()
+		add_child(_orman)
 	var en: int = S.W * S.T
 	var boy: int = S.H * S.T
-	var zk := Kayit.new()
-	zk.draw_rect(Rect2(0, 0, B, B), P.CIM.darkened(0.25))
-	var yer := zk.ag()
-	for kat in 2:
-		for y in range(-B * 2, boy + B * 2, B):
-			for x in range(-B * 3, en + B * 3, B):
-				if Rect2(0, 0, en, boy).encloses(Rect2(x, y, B, B)):
+	var disi := [Rect2(-B * 3, -B * 2, en + B * 7, B * 2), Rect2(-B * 3, boy, en + B * 7, B * 3), Rect2(-B * 3, 0, B * 3, boy), Rect2(en, 0, B * 4, boy)]
+	for y in range(-B * 2, boy + B * 2, B):
+		for x in range(-B * 3, en + B * 3, B):
+			var n := posmod(x / B * 7 + y / B * 3, 4)
+			for d: Rect2 in disi:         # haritanın altında kalan yer çizilmez
+				var kes := d.intersection(Rect2(x, y, B, B))
+				if not kes.has_area():
 					continue
-				var mi := MeshInstance2D.new()
-				mi.mesh = yer if kat == 0 else _orman[posmod(x / B * 7 + y / B * 3, 4)]
-				mi.position = Vector2(x, y)
-				_zemin.add_child(mi)
+				var sp := Sprite2D.new()
+				sp.texture = _orman.get_texture()
+				sp.centered = false
+				sp.region_enabled = true
+				sp.region_rect = Rect2((Vector2(n % 2, n / 2) * B + kes.position - Vector2(x, y)) * 2.0, kes.size * 2.0)
+				sp.scale = Vector2(0.5, 0.5)
+				sp.position = kes.position
+				_zemin.add_child(sp)
 
 func _dokular() -> void:
 	if _koni_doku != null:
@@ -260,7 +284,8 @@ func _dokular() -> void:
 			var r := clampf(1.0 - l, 0.0, 1.0)
 			r = r * r
 			img2.set_pixel(x, y, Color(r, r, r, 1.0))
-	_koni_doku = ImageTexture.create_from_image(img)
+	# Koninin boş çevresi kesilir: ışık ve gölge hesabı dokunun kapladığı her noktada yapılıyor, bu üçte biri.
+	_koni_doku = ImageTexture.create_from_image(img.get_region(KONI))
 	_yuvarlak_doku = ImageTexture.create_from_image(img2)
 
 ## Duvar, ağaç ve araba ışığı keser (birleştirilmiş yatay şeritler).

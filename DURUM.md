@@ -110,3 +110,9 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 - `ses/` 26 yeni OGG (~220 KB), kaynak `ses/KAYNAK.txt`. Kodla kalanlar: aldı, saat, kurtuluş, menü tıkı, helikopter pervanesi. Atışlar hafif doyurulup sentez seslerin düzeyine getirildi.
 - `cal()` dizi verilen sesten her seferinde birini seçer. Sesli kayıtla düzeylere bakıldı; kulakla dinlenmedi.
+
+## v0.10.1 (23.12.2026): hız ve paneller
+- Fener dokusunun boş çevresi kesildi (`sahne.gd`, `KONI`): ışık ve gölge, dokunun kapladığı her noktada hesaplanıyor; alan üçte bire indi.
+- Harita çevresindeki orman bir kez resme çiziliyor (`_orman_pisir`), haritanın altında kalan yeri çizilmiyor.
+- Tablette aynı sahnede (kademe 2): tek kişi 42 → 57, iki kişi 29 → 48 kare/sn; görüntü aynı. Gölge atlasını küçültmek ya da gölge veren cisimleri azaltmak hız kazandırmadı.
+- Dokunmatikte iki oyuncunun panelleri üst üste çiziliyordu; ikincisi sol üst köşede.
