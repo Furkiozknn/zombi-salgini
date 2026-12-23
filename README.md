@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.7.0`: zombi iniltisi, hırıltı ve sürü sesi hazır ses kaydı. Menüdeki sürüm yazısına dokununca hazır varlıkların kaynakları açılır.
 - `v0.6.5`: Android geri tuşu oyun başlar başlamaz da duraklatır, sayfadan çıkarmaz.
 - `v0.6.4`: tablette akıcılık: çizim ve zombi hesabı hafifledi, yavaş aygıtta çözünürlük kendiliğinden iner (Görüntü: Otomatik / Net / Hafif). Harita kenarında oyuncu düğmelerin altında kalmaz, dışarısı ormandır. Dik tutunca uyarı oyunu durdurur ve oyuna girmeyi engellemez, Android geri tuşu duraklatır, menüde sürüm yazar.
 - `v0.6.3`: İngilizcede kalan iki sözcük çevrildi, malzeme satırı panelden taşmıyor.
@@ -88,3 +89,5 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 MIT. Bkz. [LICENSE](LICENSE). Müzik: "Sketchbook 2024-02-14_L01", Abstraction (Tallbeard Studios), CC0;
 bkz. [muzik/KAYNAK.txt](muzik/KAYNAK.txt).
+
+Zombi sesleri: PhlegmLee, [Horror Sound Pack](https://phlegmlee.itch.io/horror-sound-pack), CC0. Ayrıntı: `ses/KAYNAK.txt`.

@@ -79,6 +79,7 @@ func _ready() -> void:
 	ortak = preload("res://scripts/oyun/ortak.gd").new()
 	ortak.taban = 0.7
 	ortak.adres = "https://furkiozknn.github.io/zombi-salgini/"
+	ortak.kaynak = ["Abstraction · FREE Music Loop Bundle · tallbeard.itch.io · CC0", "PhlegmLee · Horror Sound Pack · phlegmlee.itch.io · CC0"]
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
 	ortak.paylas = _paylas_metni
 	ortak.kose = Vector2(1, 1)

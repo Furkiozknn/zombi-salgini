@@ -32,12 +32,12 @@ func _ready() -> void:
 	sesler["barikat"] = _vurus(0.08, 210.0, 0.8)
 	sesler["kirildi"] = _hisirti(0.35, 0.7, false)
 	sesler["hasar"] = _vurus(0.18, 95.0, 0.9)
-	sesler["inilti"] = _inilti(0.9, 95.0)
-	sesler["hirilti"] = _inilti(0.55, 150.0)
-	sesler["suru"] = _siren(2.4)
+	sesler["inilti"] = [preload("res://ses/inilti1.ogg"), preload("res://ses/inilti2.ogg")]    # hırıltı ve gerilim kayıtları: PhlegmLee (CC0), bkz. ses/KAYNAK.txt
+	sesler["hirilti"] = preload("res://ses/hirilti.ogg")
+	sesler["suru"] = preload("res://ses/suru.ogg")
 	sesler["telsiz"] = _hisirti(0.8, 0.35, false)
 	sesler["kurtuldu"] = _akor([392.0, 494.0, 587.0], 1.4)
-	sesler["oldu_son"] = _akor([196.0, 233.0, 277.0], 1.6)
+	sesler["oldu_son"] = preload("res://ses/son.ogg")
 	sesler["sargi"] = _hisirti(0.5, 0.18, false)
 	sesler["tus"] = _tik(1200.0, 0.02, 0.3)
 	sesler["saat"] = _zil(0.45)
@@ -78,7 +78,8 @@ func cal(ad: String, db := 0.0, perde := 1.0, konum = null) -> void:
 		db -= d / 1400.0 * 18.0
 	for p in _oyn:
 		if not p.playing:
-			p.stream = sesler[ad]
+			var ses_: Variant = sesler[ad]
+			p.stream = (ses_ as Array).pick_random() if ses_ is Array else ses_
 			p.volume_db = db
 			p.pitch_scale = perde
 			p.play()

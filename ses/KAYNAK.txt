@@ -1,0 +1,3 @@
+inilti1, inilti2, hirilti ("Deep Growl"), suru ("Eerie Sound"), son ("Jumpscare - 03") (.ogg): PhlegmLee; kısaltıldı
+Paket: Horror Sound Pack, https://phlegmlee.itch.io/horror-sound-pack
+Lisans: CC0 (kamu malı)

@@ -6,8 +6,10 @@ const Dil := preload("dil.gd")
 const Ceviri := preload("ceviri.gd")
 
 var menude := Callable()         # () -> bool: dil ve ses düğmeleri görünsün
+var alt_ekran := Callable()      # () -> bool: menünün alt ekranı; Android geri tuşu sayfadan çıkmaz, bir adım döner
 var paylas := Callable()         # () -> String: paylaşılacak skor cümlesi ("" ise düğme yok)
 var adres := ""                  # paylaşılan bağlantı
+var kaynak: PackedStringArray = []   # hazır varlıkların kaynakları; sürüm yazısına dokununca açılır
 var _cerceve: bool = OS.has_feature("web") and bool(JavaScriptBridge.eval("window.self !== window.top"))
 var kose := Vector2(1, 0)        # düğmelerin köşesi (0-1)
 var pay_yeri := Vector2(1, 1)  # paylaş düğmesinin yeri (0-1)
@@ -35,6 +37,9 @@ var _ses_y: Label
 var _pay_d: Button
 var _pay_t := 0.0
 var _oyunda := false
+var _kaynak_d: Button
+var _kaynak_p: PanelContainer
+var _kaynak_t := 0.0             # kapanırken aynı dokunuş alttaki menüye geçmesin
 var _geri_cb: JavaScriptObject   # başvuru tutulmazsa tarayıcı geri çağrısı silinir
 
 ## Çizim çözünürlüğü: Godot tuvali devicePixelRatio ile boyutlar. Yavaş aygıtta oran düşürülür, arayüz boyu değişmez.
@@ -76,7 +81,14 @@ func _ready() -> void:
 	sv.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
 	sv.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	sv.add_theme_constant_override("outline_size", 5)
-	alt.add_child(sv)
+	if kaynak.is_empty():
+		alt.add_child(sv)
+	else:
+		_kaynak_d = _dugme("", func() -> void: _kaynak_ac(true), alt)
+		_kaynak_d.flat = true
+		_kaynak_d.add_theme_font_size_override("font_size", 15)
+		_kaynak_d.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		_kaynak_d.add_theme_constant_override("outline_size", 5)
 	if OS.has_feature("web"):
 		_goruntu_d = _dugme("", _goruntu_degis, alt)
 	_dil_d = _dugme("", func() -> void: dil_sec(not ingilizce))
@@ -209,14 +221,19 @@ func _dugme(metin: String, is_: Callable, ana: Node = null) -> Button:
 
 
 func _process(dt: float) -> void:
+	if _kaynak_t > 0.0:
+		_kaynak_t -= dt
+		if _kaynak_t <= 0.0:
+			_kaynak_ac(false)
 	var b := get_viewport().get_visible_rect().size
 	# itch.io çerçevesinde sağ alt köşeyi tam ekran düğmesi kaplar: oradaki düğmeler sola kayar.
 	var bos := Vector2(b.x * 0.058, 0) if _cerceve else Vector2.ZERO
 	if OS.has_feature("web"):
 		_hiz_olc(dt)
 	_yigin.visible = menude.is_valid() and menude.call()
-	if _oyunda == _yigin.visible:
-		_oyunda = not _yigin.visible
+	var geri_oyunda: bool = not _yigin.visible or (alt_ekran.is_valid() and alt_ekran.call())
+	if _oyunda != geri_oyunda:
+		_oyunda = geri_oyunda
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("foGeri.oyun=%s" % str(_oyunda), true)
 	if _yigin.visible:
@@ -231,7 +248,37 @@ func _process(dt: float) -> void:
 		_pay_d.position = (b - _pay_d.size) * pay_yeri + Vector2(14, 14) * (Vector2.ONE - pay_yeri * 2.0) - bos * floorf(pay_yeri.x * pay_yeri.y)
 
 
+## Kaynak penceresi: her tuş ve dokunuş kapatır.
+func _kaynak_ac(ac: bool) -> void:
+	if _kaynak_p != null:
+		_kaynak_p.queue_free()
+		_kaynak_p = null
+	if not ac:
+		return
+	_kaynak_p = PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.09, 0.1, 0.14, 0.97)
+	s.border_color = Color(1, 1, 1, 0.45)
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(10)
+	s.set_content_margin_all(24)
+	_kaynak_p.add_theme_stylebox_override("panel", s)
+	var y := Label.new()
+	y.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	y.text = ("Credits" if ingilizce else "Kaynaklar") + "\n\n" + "\n".join(kaynak)
+	y.add_theme_font_size_override("font_size", 21)
+	y.add_theme_color_override("font_color", Color.WHITE)
+	_kaynak_p.add_child(y)
+	add_child(_kaynak_p)
+	_kaynak_p.position = (get_viewport().get_visible_rect().size - _kaynak_p.get_combined_minimum_size()) / 2.0
+
+
 func _input(e: InputEvent) -> void:
+	if _kaynak_p != null and not e is InputEventMouseMotion:
+		get_viewport().set_input_as_handled()
+		if not e.is_pressed() and _kaynak_t <= 0.0 and (e is InputEventMouseButton or e is InputEventScreenTouch or e is InputEventKey):
+			_kaynak_t = 0.15
+		return
 	var d := dokunma
 	if e is InputEventScreenTouch:
 		d = true
@@ -251,6 +298,8 @@ func dil_sec(en: bool, yaz := true) -> void:
 	TranslationServer.set_locale("en" if en else "tr")
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
 	_dil_d.text = "Türkçe" if en else "English"
+	if _kaynak_d != null:
+		_kaynak_d.text = "v" + _surum + (" · credits" if en else " · kaynaklar")
 	_goruntu_yaz()
 	_ses_yaz()
 	if yaz:

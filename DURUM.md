@@ -86,3 +86,6 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.6.5 (22.12.2026)
 - Android geri tuşu oyun başlar başlamaz da duraklatır, sayfadan çıkarmaz.
+
+## v0.7.0 (23.12.2026)
+- Zombi iniltisi, hırıltı ve sürü sesi hazır ses kaydı. Menüdeki sürüm yazısına dokununca hazır varlıkların kaynakları açılır.
