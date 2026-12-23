@@ -11,6 +11,8 @@ const GECE_4 := Color("#3a4a5b")   # kenar ışığı, çizgiler
 const SOLUK := Color("#8fa3a8")    # ikincil yazı, ay ışığı
 const KUM := Color("#ebdfc4")      # ana yazı, 1. oyuncu
 const BUZ := Color("#a9d3e6")      # 2. oyuncu
+const PILOT := Color("#ffb81f")    # efsane mont
+const KUTUP := Color("#8dffd2")    # efsane fener
 const FENER := Color("#ffd89a")    # sıcak ışık
 const ALARM := Color("#e5484d")    # tek vurgu: tehlike, kan, sürü, düşük can
 

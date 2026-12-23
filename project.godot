@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Zombi Salgını"
-config/version="0.11.0"
+config/version="0.12.0"
 config/description="Gece şehirde zombilerden kaç, savaş, tahliye noktasına ulaş"
 run/main_scene="res://ana.tscn"
 config/use_custom_user_dir=true

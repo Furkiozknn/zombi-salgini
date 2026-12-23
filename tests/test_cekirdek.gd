@@ -600,6 +600,15 @@ func _market_testi() -> void:
 	bekle(m.al("mont_kor") and m.secili("mont") == "mont_kor", "mont alininca takilir")
 	m.tak("mont_kor")
 	bekle(m.secili("mont") == "", "mont cikarilir")
+	# efsane ürün parayla değil başarıyla açılır
+	var tamam := [false]
+	m.basari = func(id: String) -> bool: return tamam[0] and id == "mont_pilot"
+	var once: int = m.para()
+	bekle(m.engel(m.urun("mont_pilot")) == "kosul" and not m.al("mont_pilot"), "efsane urun parayla alinmaz")
+	tamam[0] = true
+	bekle(m.al("mont_pilot") and m.para() == once and m.secili("mont") == "mont_pilot" and not m.al("fener_kutup"), "basariyla parasiz gelir")
+	bekle(S.MARKET.all(func(u: Dictionary) -> bool: return m.KD.has(u.get("kd", "")) and (u.get("kd", "") == "e") == u.has("kosul") and u.has("kd") == u.get("ozel", false)), "kademeler gecerli")
+	m.tak("mont_pilot")
 	bekle(m.kullan("sargi") == 2 and m.adet("sargi") == 0 and m.adet("kanca") == 1, "tek seferlik harcanir, kalici kalir")
 	m.depo = JSON.parse_string(JSON.stringify(m.depo))
 	bekle(m.adet("kanca") == 1 and m.adet("soba") == 1, "kayittan doner")

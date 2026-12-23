@@ -2,9 +2,16 @@ extends CanvasLayer
 ## Oyun içi market: seviye kilidi ve alım sınırı olan ürünler. Bütün Godot oyunlarında aynı dosya; ürünler, para,
 ## seviye puanı ve renkler oyundan gelir. Gerçek para yoktur. Kurallar ekran açılmadan da çalışır (testler böyle kullanır).
 ##
-## ürün: {id, ad, acik, fiyat, sev, sinir, [ozel], [tek], [grup]}
+## ürün: {id, ad, acik, fiyat, sev, sinir, [ozel], [tek], [grup], [kd], [kosul]}
 ##   fiyat, sev: sayı ya da kademe başına dizi. sinir: kademe sayısı; "tek" üründe elde en çok kaç tane durabileceği.
 ##   tek: oyunda harcanır (kullan). grup: takılır, aynı gruptan bir tanesi seçili olur (secili). ozel: ikinci sekme.
+##   kd: "n" nadir, "a" altın, "e" efsane; yoksa standart. Efsane parayla alınmaz: basari(id) doğruysa parasız açılır,
+##   kosul oyuncuya gösterilen başarının adıdır (fiyat 0, sev 1, sinir 1 yazılır).
+
+const KD := {"": "Standart", "n": "Nadir", "a": "Altın", "e": "Efsane"}
+const KD_RENK := {"": Color("#8d99a6"), "n": Color("#5b9bf5"), "a": Color("#ffc83a"), "e": Color("#cf7dff")}
+const KD_KALIN := {"": 2, "n": 2, "a": 3, "e": 3}
+const KD_NOT := {"": "erken açılır", "n": "seviye atladıkça açılır", "a": "en gösterişlileri", "e": "parayla alınmaz, başarıyla açılır"}
 
 var urunler: Array = []
 var depo := {}                   # oyunun kaydındaki sözlük: para, al {id: adet}, sec {grup: id}, gor (son bakılan seviye)
@@ -14,6 +21,7 @@ var esikler: Array = []          # 2. seviyeden başlayarak gereken puan
 var puan := Callable()           # () -> int: oyuncunun toplam puanı
 var puan_yolu := ""              # seviye nasıl artar
 var para_yolu := ""              # para nereden gelir
+var basari := Callable()         # (id) -> bool: efsane ürünün koşulu tamam mı
 var kaydet := Callable()
 var kapaninca := Callable()
 var ses := Callable()            # (ad: String): "al", "olmaz", "tus"
@@ -92,10 +100,12 @@ func sev() -> int:
 	return sev_hesapla(_puan())
 
 
-## Alımı durduran neden: "" yok, "sinir", "sev" ya da "para".
+## Alımı durduran neden: "" yok, "sinir", "kosul", "sev" ya da "para".
 func engel(u: Dictionary) -> String:
 	if adet(u["id"]) >= int(u["sinir"]):
 		return "sinir"
+	if u.get("kd", "") == "e" and not (basari.is_valid() and basari.call(u["id"])):
+		return "kosul"
 	if sev() < gereken_sev(u):
 		return "sev"
 	return "para" if para() < fiyat(u) else ""
@@ -114,10 +124,10 @@ func al(id: String) -> bool:
 	return true
 
 
-## Oyunda harcanan ürünü çantadan çıkarır; kaç tane olduğunu döndürür.
-func kullan(id: String) -> int:
-	var n := adet(id)
-	_bol("al").erase(id)
+## Oyunda harcanan ürünü çantadan çıkarır (en çok "en" tane); kaç tane çıktığını döndürür.
+func kullan(id: String, en := 99) -> int:
+	var n := mini(adet(id), en)
+	_bol("al")[id] = adet(id) - n
 	return n
 
 
@@ -143,6 +153,10 @@ func acilanlar(eski: int, yeni: int) -> Array:
 		if s > sev_hesapla(eski) and s <= sev_hesapla(yeni):
 			a.append(u["ad"])
 	return a
+
+
+func _kademeli() -> bool:
+	return urunler.any(func(u: Dictionary) -> bool: return u.has("kd"))
 
 
 ## Alınabilecek bir ürün var mı (menü düğmesindeki işaret için).
@@ -281,6 +295,14 @@ func _kur() -> void:
 	_cubuk.add_theme_stylebox_override("fill", _kutu(renk["vurgu"], renk["vurgu"], 0, 8, 0))
 	bilgi.add_child(_cubuk)
 
+	if _kademeli():
+		var lej := HBoxContainer.new()
+		lej.add_theme_constant_override("separation", 8)
+		y.add_child(lej)
+		for kd: String in KD:
+			_rozet(kd, lej)
+			_yaz(KD_NOT[kd], 15, renk["soluk"], lej)
+			_bosluk(lej)
 	var kay := ScrollContainer.new()
 	kay.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	kay.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -335,6 +357,7 @@ func _kart_kur(u: Dictionary, ana: Node) -> void:
 	resim.custom_minimum_size = Vector2(84, 84)
 	resim.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	resim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resim.clip_contents = true
 	resim.draw.connect(func() -> void:
 		resim.draw_style_box(_kutu(renk["zemin"], renk["kenar"], 0, 10), Rect2(Vector2.ZERO, resim.size))
 		if simge.is_valid():
@@ -351,6 +374,8 @@ func _kart_kur(u: Dictionary, ana: Node) -> void:
 	bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	orta.add_child(bas)
 	_yaz(u["ad"], 23, renk["yazi"], bas)
+	if _kademeli():
+		_rozet(u.get("kd", ""), bas)
 	var s0 := _kademe(u["sev"], 0)
 	if _bakilan > 0 and s0 > _bakilan and s0 <= sev():
 		_yaz("YENİ", 16, renk["vurgu"], bas).size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -360,8 +385,22 @@ func _kart_kur(u: Dictionary, ana: Node) -> void:
 	var dur := _yaz("", 17, renk["soluk"], orta)
 	var b := _dugme("", 20, _bas.bind(u["id"]), sira)
 	b.custom_minimum_size = Vector2(158, 66)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS      # parmak düğmenin üstünden de kaydırabilsin
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_kartlar.append({"u": u, "pano": pc, "durum": dur, "dugme": b, "resim": resim})
+
+
+## Kademenin adı renkli kutuda: renk seçilemese de yazıdan anlaşılır.
+func _rozet(kd: String, ana: Node) -> void:
+	var k := PanelContainer.new()
+	var s := _kutu(KD_RENK[kd] if kd != "" else renk["kenar"], Color(0, 0, 0, 0), 1, 5, 0)
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	k.add_theme_stylebox_override("panel", s)
+	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ana.add_child(k)
+	_yaz(KD[kd], 14, renk["yazi"] if kd == "" else Color("#14101c"), k)
 
 
 func _bas(id: String) -> void:
@@ -379,6 +418,8 @@ func _bas(id: String) -> void:
 		match en:
 			"sinir":
 				_haber_ver("Sınıra ulaştın: elinde en çok %d tane durabilir." % u["sinir"] if u.get("tek", false) else "Bunun hepsini aldın.", renk["uyari"])
+			"kosul":
+				_haber_ver("Bunun için: %s" % tr(u["kosul"]), renk["uyari"])
 			"sev":
 				_haber_ver("Kilitli: seviye %d gerekir, sen seviye %d oldun." % [gereken_sev(u), sev()], renk["uyari"])
 			"para":
@@ -413,8 +454,16 @@ func _yenile() -> void:
 		var en := engel(u)
 		var n := adet(u["id"])
 		var b: Button = k["dugme"]
-		var kilitli := en == "sev"
-		k["pano"].add_theme_stylebox_override("panel", _kutu(renk["kart"] if not kilitli else renk["kart"].darkened(0.3), renk["kenar"] if en != "" else Color(renk["vurgu"], 0.7), 12, 10))
+		var kilitli := en in ["sev", "kosul"]
+		var kd: String = u.get("kd", "")
+		var cer: Color = renk["kenar"] if en != "" else Color(renk["vurgu"], 0.7)
+		if kd != "":
+			cer = Color(KD_RENK[kd], 0.55 if kilitli else 1.0)
+		var kutu := _kutu(renk["kart"] if not kilitli else renk["kart"].darkened(0.3), cer, 12, 10, KD_KALIN[kd])
+		if kd == "e":                    # efsane: altın dış halka
+			kutu.shadow_color = Color(KD_RENK["a"], 0.7)
+			kutu.shadow_size = 3
+		k["pano"].add_theme_stylebox_override("panel", kutu)
 		k["resim"].modulate = Color(1, 1, 1, 0.45 if kilitli else 1.0)
 		var d := ""
 		if u.get("tek", false):
@@ -422,7 +471,10 @@ func _yenile() -> void:
 		elif int(u["sinir"]) > 1:
 			d = "Kademe %d / %d" % [n, u["sinir"]]
 		var dr: Color = renk["soluk"]
-		if kilitli:
+		if en == "kosul":
+			d = u["kosul"]
+			dr = renk["uyari"]
+		elif kilitli:
 			d = "Seviye %d gerekir" % gereken_sev(u) + ("  ·  " + d if n > 0 else "")
 			dr = renk["uyari"]
 		elif en == "para":
@@ -436,13 +488,13 @@ func _yenile() -> void:
 		var y: Color = renk["soluk"]
 		match en:
 			"":
-				b.text = "%d %s" % [fiyat(u), para_adi]
+				b.text = "%d %s" % [fiyat(u), para_adi] if fiyat(u) > 0 else "Al"
 				zemin = renk["vurgu"].darkened(0.62)
 				kenar = renk["vurgu"]
 				y = renk["vurgu"]
 			"para":
 				b.text = "%d %s" % [fiyat(u), para_adi]
-			"sev":
+			"sev", "kosul":
 				b.text = "Kilitli"
 			"sinir":
 				if u.has("grup"):

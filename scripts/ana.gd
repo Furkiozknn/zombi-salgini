@@ -117,7 +117,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ market
 
-const MONTLAR := {"": P.KUM, "mont_kor": Color("#e2563f"), "mont_cam": Color("#7fb069")}
+const MONTLAR := {"": P.KUM, "mont_kor": Color("#e2563f"), "mont_cam": Color("#7fb069"), "mont_pilot": P.PILOT}
 # ürün -> atlastaki resim (hücre) ve döndürme
 const MARKET_RESIM := {"sargi": "sargi", "mermi": "tabanca", "tahta": "tahta", "saat": "saat", "kemer": "tufek", "soba": "soba", "siren": "saat", "anten": "telsiz"}
 
@@ -127,6 +127,7 @@ func _market_kur() -> void:
 	market.depo = kayit["market"]
 	market.esikler = S.MARKET_ESIK
 	market.puan = func() -> int: return kayit["oldurme"] + kayit["kurtulus"] * S.MARKET_KURTULUS
+	market.basari = _basari
 	market.para_yolu = "Koşuda topladığın parça depoya gelir: kurtulursan hepsi, düşersen yarısı."
 	market.puan_yolu = "Her zombi 1 puan, her kurtuluş 80 puan. Seviye yükseldikçe yeni ürün açılır."
 	market.kaydet = _kayit_yaz
@@ -134,7 +135,7 @@ func _market_kur() -> void:
 	market.ses = func(ad: String) -> void: ses.cal({"al": "aldi", "olmaz": "bos", "tus": "tus"}[ad], -6.0)
 	market.simge = _market_resim
 	market.kapaninca = func() -> void:
-		sahne.mont = MONTLAR[market.secili("mont")]
+		_gorunus_tak()
 		_ekran.visible = true
 		if durum == "menu":
 			_menu()
@@ -143,8 +144,19 @@ func _market_kur() -> void:
 				if b is Button:
 					b.grab_focus()
 					break
-	sahne.mont = MONTLAR[market.secili("mont")]
+	_gorunus_tak()
 	add_child(market)
+
+func _gorunus_tak() -> void:
+	sahne.mont = MONTLAR[market.secili("mont")]
+	sahne.fener = P.KUTUP if market.secili("fener") == "fener_kutup" else P.FENER
+
+## Efsane ürünün başarısı tamam mı.
+func _basari(id: String) -> bool:
+	return kayit["kurtulus"] >= 1 if id == "mont_pilot" else kayit["oldurme"] >= S.EFSANE_ZOMBI
+
+func _efsaneler() -> Array:
+	return S.MARKET.filter(func(u: Dictionary) -> bool: return u.get("kd", "") == "e" and _basari(u["id"])).map(func(u: Dictionary) -> String: return u["ad"])
 
 func _market_ac() -> void:
 	_ekran.visible = false
@@ -162,6 +174,16 @@ func _market_resim(c: Control, id: String, r: Rect2) -> void:
 		c.draw_circle(r.get_center(), r.size.x * 0.42, MONTLAR[id].darkened(0.25))
 		c.draw_circle(r.get_center(), r.size.x * 0.34, MONTLAR[id])
 		c.draw_line(r.get_center() - Vector2(0, r.size.y * 0.33), r.get_center() + Vector2(0, r.size.y * 0.33), MONTLAR[id].darkened(0.5), 3.0)
+		if id == "mont_pilot":
+			for x: float in [-0.2, 0.2]:
+				c.draw_line(r.get_center() + Vector2(r.size.x * x, -r.size.y * 0.27), r.get_center() + Vector2(r.size.x * x, r.size.y * 0.27), Color("#f4fbff"), 4.0)
+		return
+	if id == "fener_kutup":
+		var o := r.position + r.size * Vector2(0.24, 0.5)
+		var b := r.size.x
+		c.draw_colored_polygon(PackedVector2Array([o + Vector2(b * 0.12, -b * 0.08), o + Vector2(b * 0.7, -b * 0.36), o + Vector2(b * 0.7, b * 0.36), o + Vector2(b * 0.12, b * 0.08)]), Color(P.KUTUP, 0.55))
+		c.draw_rect(Rect2(o - Vector2(b * 0.16, b * 0.07), Vector2(b * 0.22, b * 0.14)), Color("#8a94a3"))
+		c.draw_rect(Rect2(o + Vector2(b * 0.05, -b * 0.11), Vector2(b * 0.09, b * 0.22)), Color("#c3ccd8"))
 		return
 	if id == "bot":
 		renk = Color(3.0, 3.4, 4.0)
@@ -479,6 +501,7 @@ func _sonuc() -> void:
 		isabet += o.isabet
 		mesafe += o.mesafe
 	var eski_puan: int = market.puan.call()
+	var eski_efsane := _efsaneler()
 	kayit["oldurme"] += oldurme
 	if kurtuldu:
 		kayit["kurtulus"] += 1
@@ -502,7 +525,7 @@ func _sonuc() -> void:
 		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 280, e.y * 0.5 + 62, 560, 50), 15, P.FENER)
 	var yeni_puan: int = market.puan.call()
 	_etiket("Depoya %d parça  ·  Seviye %d" % [parca, market.sev()], Rect2(e.x * 0.5 - 290, e.y * 0.5 + 100, 580, 28), 19, P.KUM)
-	var acilan: Array = market.acilanlar(eski_puan, yeni_puan)
+	var acilan: Array = (_efsaneler().filter(func(a: String) -> bool: return a not in eski_efsane) + market.acilanlar(eski_puan, yeni_puan)).slice(0, 3)
 	if not acilan.is_empty():
 		_etiket("Markette yeni: %s" % ", ".join(acilan.map(func(a): return tr(a))), Rect2(e.x * 0.5 - 290, e.y * 0.5 + 126, 580, 26), 16, P.FENER)
 	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 280, e.y * 0.5 + 176, 180, 54), func(): basla(kisi)).grab_focus()

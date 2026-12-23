@@ -266,6 +266,9 @@ static func _oyuncu(c, renk: Color, kar: int, f: float) -> void:
 	_oval(c, Vector2(-r * 0.05, 0), Vector2(r * 0.58, r * 0.94), mont.darkened(0.25))
 	_oval(c, Vector2(0, 0), Vector2(r * 0.46, r * 0.84), mont)
 	_oval(c, Vector2(r * 0.12, 0), Vector2(r * 0.24, r * 0.70), renk.darkened(0.08))
+	if renk == P.PILOT:                  # efsane mont: omuzlarda reflektör şeridi
+		for y: float in [-1.0, 1.0]:
+			c.draw_line(Vector2(-r * 0.42, y * r * 0.62), Vector2(r * 0.36, y * r * 0.62), Color("#f4fbff"), 1.8)
 	# baş: karakterin başlığı
 	var bas := Vector2(r * 0.10, 0)
 	var br := r * 0.52

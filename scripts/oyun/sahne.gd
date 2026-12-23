@@ -32,6 +32,7 @@ var _atlas: SubViewport
 var doku: Texture2D
 var mont := P.KUM                 # 1. oyuncunun montu (marketten renk alınabilir)
 var _mont_pisen := P.KUM
+var fener := P.FENER               # 1. oyuncunun fener ışığı (efsane ürünle değişir)
 var _ayak: Array = []             # oyuncunun son ayak izleri [konum, açı]
 var _ayak_yol := [0.0, 0.0]
 var _efekt_t := 0.0               # kor, duman ve nefes doğurma saati
@@ -105,11 +106,12 @@ func kur(d) -> void:
 	add_child(_parilti)
 	_golgeler()
 	for o in d.oyuncular:
+		var isik: Color = fener if _fenerler.is_empty() else P.FENER
 		var f := PointLight2D.new()
 		f.texture = _koni_doku
 		f.texture_scale = 4.6
 		f.offset = (Vector2(KONI.get_center()) - Vector2(128, 128)) * f.texture_scale
-		f.color = P.FENER
+		f.color = isik
 		f.energy = FENER_GUC
 		f.shadow_enabled = true
 		f.shadow_filter = _suzgec
@@ -120,7 +122,7 @@ func kur(d) -> void:
 		var a := PointLight2D.new()
 		a.texture = _yuvarlak_doku
 		a.texture_scale = 1.5
-		a.color = P.FENER.lerp(Color.WHITE, 0.3)
+		a.color = isik.lerp(Color.WHITE, 0.3)
 		a.energy = 0.22
 		add_child(a)
 		_auralar.append(a)

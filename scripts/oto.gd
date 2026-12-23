@@ -49,6 +49,8 @@ func _calis() -> void:
 func _market() -> void:
 	ana.market.depo = {"para": 21, "gor": 2, "al": {"sargi": 2, "kemer": 1, "mont_kor": 1}, "sec": {"mont": "mont_kor"}}
 	ana.market.puan = func() -> int: return 176
+	ana.kayit["kurtulus"] = 1
+	ana.kayit["oldurme"] = 96
 	ana.market.kaydet = Callable()
 	ana._menu()
 	await kare(30)
@@ -60,6 +62,11 @@ func _market() -> void:
 	ana.market._bas("siren")
 	await kare(20)
 	await goruntu("market_2_" + ana.etiket)
+	ana.market._bas("mont_pilot")
+	ana.market.depo["al"]["fener_kutup"] = 1
+	ana.market.tak("fener_kutup")
+	await kare(20)
+	await goruntu("market_3_" + ana.etiket)
 	ana.market.kapat()
 	await kare(10)
 	ana.basla(1)

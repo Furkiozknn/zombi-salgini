@@ -124,3 +124,8 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - **Kayıt hatası düzeldi:** `use_custom_user_dir` web'de kaydı kalıcı depoya yazmıyordu; `config/use_custom_user_dir.web=false` ile web `app_userdata` altına yazar, masaüstü yeri aynı. Chrome'da yenileyerek denendi.
 - Bot (4 sıradan, 2 acemi): marketsiz 1/8, bütün ürünlerle 5/6 kurtuluş.
 - Görüntü: `-- --oto=market [--dil=en]` (kayda koşu sonucu yazar; önce `kayit.json` yedekle).
+
+## v0.12.0 (23.12.2026): market kademeleri
+- Ürün alanları `kd` ("n", "a", "e"; yoksa Standart) ve `kosul`. Efsane: `ana._basari(id)`; pilot montu `kurtulus >= 1`, kutup feneri `oldurme >= S.EFSANE_ZOMBI` (500). Yeni açılan efsane koşu sonunda "Markette yeni" satırına da yazılır.
+- Eski ürün kimlikleri, fiyatlar ve kilitler değişmedi; eski kayıt aynen açılır.
+- Fener rengi `sahne.fener` yalnız 1. oyuncuda; ışık gücü ve menzil aynı, oyuna etkisi yok.

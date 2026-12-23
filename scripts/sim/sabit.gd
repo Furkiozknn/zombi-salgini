@@ -166,16 +166,19 @@ const MARKET := [
 	{"id": "saat", "ad": "Kurulu saat", "acik": "Koşuya bir çalar saat fazla ile başlarsın.", "fiyat": 3, "sev": 2, "sinir": 2, "tek": true},
 	{"id": "pompali", "ad": "Emanet pompalı", "acik": "Bir koşuluk: pompalı tüfek ve 12 fişek.", "fiyat": 7, "sev": 3, "sinir": 1, "tek": true},
 	{"id": "kemer", "ad": "Mermi kemeri", "acik": "Kalıcı: her kademe koşu başında 6 mermi ekler.", "fiyat": [6, 11, 18], "sev": [2, 4, 6], "sinir": 3},
-	{"id": "soba", "ad": "Cep sobası", "acik": "Kalıcı: donmaya az kala cebinde yanar ve seni ısıtır. Her kademe koşuda bir kez.", "fiyat": [8, 16], "sev": [2, 5], "sinir": 2, "ozel": true},
-	{"id": "kanca", "ad": "Kancalı levye", "acik": "Kalıcı: levye üçte bir daha uzağa yetişir.", "fiyat": 10, "sev": 3, "sinir": 1, "ozel": true},
-	{"id": "siren", "ad": "Sirenli saat", "acik": "Kalıcı: çalar saat 11 saniye çalar ve daha uzaktan duyulur.", "fiyat": 12, "sev": 4, "sinir": 1, "ozel": true},
-	{"id": "bot", "ad": "Tüylü bot", "acik": "Kalıcı: üşürken yavaşlamazsın, koşmaya devam edersin.", "fiyat": 14, "sev": 5, "sinir": 1, "ozel": true},
-	{"id": "anten", "ad": "Uzun anten", "acik": "Kalıcı: helikopter beşte bir daha erken gelir.", "fiyat": 18, "sev": 6, "sinir": 1, "ozel": true},
-	{"id": "yay", "ad": "Avcı yayı", "acik": "Kalıcı: koşuya yay ve 6 ok ile başlarsın.", "fiyat": 24, "sev": 7, "sinir": 1, "ozel": true},
-	{"id": "mont_kor", "ad": "Kor montu", "acik": "Görünüş: 1. oyuncu kızıl mont giyer.", "fiyat": 9, "sev": 2, "sinir": 1, "ozel": true, "grup": "mont"},
-	{"id": "mont_cam", "ad": "Çam montu", "acik": "Görünüş: 1. oyuncu yeşil mont giyer.", "fiyat": 9, "sev": 4, "sinir": 1, "ozel": true, "grup": "mont"},
+	{"id": "mont_kor", "ad": "Kor montu", "acik": "Görünüş: 1. oyuncu kızıl mont giyer.", "fiyat": 9, "sev": 2, "sinir": 1, "ozel": true, "kd": "n", "grup": "mont"},
+	{"id": "soba", "ad": "Cep sobası", "acik": "Kalıcı: donmaya az kala cebinde yanar ve seni ısıtır. Her kademe koşuda bir kez.", "fiyat": [8, 16], "sev": [2, 5], "sinir": 2, "ozel": true, "kd": "n"},
+	{"id": "kanca", "ad": "Kancalı levye", "acik": "Kalıcı: levye üçte bir daha uzağa yetişir.", "fiyat": 10, "sev": 3, "sinir": 1, "ozel": true, "kd": "n"},
+	{"id": "mont_cam", "ad": "Çam montu", "acik": "Görünüş: 1. oyuncu yeşil mont giyer.", "fiyat": 9, "sev": 4, "sinir": 1, "ozel": true, "kd": "n", "grup": "mont"},
+	{"id": "siren", "ad": "Sirenli saat", "acik": "Kalıcı: çalar saat 11 saniye çalar ve daha uzaktan duyulur.", "fiyat": 12, "sev": 4, "sinir": 1, "ozel": true, "kd": "n"},
+	{"id": "bot", "ad": "Tüylü bot", "acik": "Kalıcı: üşürken yavaşlamazsın, koşmaya devam edersin.", "fiyat": 14, "sev": 5, "sinir": 1, "ozel": true, "kd": "n"},
+	{"id": "anten", "ad": "Uzun anten", "acik": "Kalıcı: helikopter beşte bir daha erken gelir.", "fiyat": 18, "sev": 6, "sinir": 1, "ozel": true, "kd": "a"},
+	{"id": "yay", "ad": "Avcı yayı", "acik": "Kalıcı: koşuya yay ve 6 ok ile başlarsın.", "fiyat": 24, "sev": 7, "sinir": 1, "ozel": true, "kd": "a"},
+	{"id": "mont_pilot", "ad": "Pilot montu", "acik": "Görünüş: 1. oyuncu reflektörlü altın pilot montu giyer.", "fiyat": 0, "sev": 1, "sinir": 1, "ozel": true, "grup": "mont", "kd": "e", "kosul": "Bir kez kurtul"},
+	{"id": "fener_kutup", "ad": "Kutup feneri", "acik": "Görünüş: 1. oyuncunun feneri kutup ışığı renginde yanar.", "fiyat": 0, "sev": 1, "sinir": 1, "ozel": true, "grup": "fener", "kd": "e", "kosul": "Toplam 500 zombi indir"},
 ]
 const MARKET_ESIK := [30, 110, 240, 430, 700, 1050, 1500]   # 2-8. seviye için gereken puan
+const EFSANE_ZOMBI := 500        # kutup fenerini açan toplam zombi
 const MARKET_KURTULUS := 80      # bir kurtuluşun puanı; indirilen her zombi 1 puan
 const DEPO_ZOMBI := 25           # her 25 zombiye bir parça
 const DEPO_KURTULUS := 6

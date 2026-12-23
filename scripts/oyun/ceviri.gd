@@ -2,6 +2,22 @@ extends RefCounted
 ## Türkçe metin -> İngilizcesi. Biçim dil.gd içinde anlatılır.
 
 const TABLO := [
+	["Standart", "Standard"],
+	["Nadir", "Rare"],
+	["Altın", "Gold"],
+	["Efsane", "Legendary"],
+	["erken açılır", "opens early"],
+	["seviye atladıkça açılır", "opens as you level up"],
+	["en gösterişlileri", "the flashiest"],
+	["parayla alınmaz, başarıyla açılır", "not for sale, earned by a feat"],
+	["Bunun için: {}", "To get this: {}"],
+	["Al", "Get"],
+	["Pilot montu", "Pilot jacket"],
+	["Görünüş: 1. oyuncu reflektörlü altın pilot montu giyer.", "Look: player 1 wears a gold pilot jacket with reflectors."],
+	["Bir kez kurtul", "Get rescued once"],
+	["Kutup feneri", "Aurora flashlight"],
+	["Görünüş: 1. oyuncunun feneri kutup ışığı renginde yanar.", "Look: player 1's flashlight shines in aurora green."],
+	["Toplam 500 zombi indir", "Take down 500 zombies in total"],
 	["Market", "Market"],
 	["MARKET", "MARKET"],
 	["Standart ürünler", "Standard items"],
