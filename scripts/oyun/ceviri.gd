@@ -2,6 +2,19 @@ extends RefCounted
 ## Türkçe metin -> İngilizcesi. Biçim dil.gd içinde anlatılır.
 
 const TABLO := [
+	["Geç", "Skip"], ["Hikâye", "Story"],
+	["Salgının üçüncü haftası. Kar yağdı, şehir sustu. Onlar susmadı.", "Week three of the outbreak. Snow fell and the city went quiet. They did not."],
+	["Şehrin öbür ucunda çalışan bir telsiz var. Yalnız dört pili eksik.", "There is a working radio across the city. It only needs four batteries."],
+	["Üçü sarı ışıklı dolaplarda. Dördüncüyü senden önce biri bulmuş.", "Three are in cabinets with a yellow light. Somebody found the fourth before you."],
+	["Pilot şafakta kalkacak. Sabaha kadar ısın, sessiz yürü, karşıya geç.", "The pilot takes off at dawn. Keep warm, walk softly and get across."],
+	["Tipi bastırdı. Dışarıda kalan donar: içeri gir ya da ateş yak.", "The blizzard is here. Whoever stays outside freezes: go indoors or light a fire."],
+	["Soğuk onları da tutuyor. Buz kesmiş zombi, levyeyle tek vuruşta kırılır.", "The cold holds them too. One crowbar hit shatters a frozen zombie."],
+	["Telsiz cızırdadı: “Seni duyuyorum. Işığını açık tut, geliyorum.”", "The radio crackled: “I hear you. Keep your light on, I am coming.”"],
+	["Pilot duydu. Şehir de duydu.", "The pilot heard you. So did the city."],
+	["Ayakların yerden kesildi. Aşağıda onlarca el boş havayı tuttu.", "Your feet left the ground. Below, dozens of hands closed on empty air."],
+	["Ufuk ağardı. Aşağıda tek bir pencerede hâlâ ışık yanıyordu.", "The horizon turned pale. Down there, one window was still lit."],
+	["Fenerin kara düştü. İzlerini kar örtmeye başladı.", "Your flashlight fell in the snow. Your tracks began to fill."],
+	["Yarın gece, başka bir sokaktan yeniden denersin.", "Tomorrow night you try again, down another street."],
 	["Açık", "On"],
 	["Kapalı", "Off"],
 	["açık", "on"],

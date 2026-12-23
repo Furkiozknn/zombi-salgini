@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.9.0`: kısa ara sahneler: karlı şehir ve telsiz, ilk tipi, telsiz çağrısı, helikopterle kaçış ve ilk yenilgi. Dokunuş ya da tuş hemen geçer; girişi menüdeki Hikâye düğmesi yeniden oynatır.
 - `v0.8.0`: yeni görünüm: dokulu sokaklar, tuğla duvarlar, ay ışığı gölgeleri, yeniden çizilmiş zombiler ve oyuncular, ayak izi, duman, ateş parıltısı ve derinlikli kar. Telefon ve tablette belirgin biçimde daha akıcı.
 - `v0.7.1`: tek kişide ok tuşları da yürütür.
 - `v0.7.0`: zombi iniltisi, hırıltı ve sürü sesi hazır ses kaydı. Menüdeki sürüm yazısına dokununca hazır varlıkların kaynakları açılır.

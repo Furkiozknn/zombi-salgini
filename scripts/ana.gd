@@ -42,6 +42,9 @@ var _karakter_anlat := 0         # menüde açıklaması görünen oyuncu
 
 var dokun: CanvasLayer           # telefon tuşları
 var ortak: CanvasLayer             # dil, ses seviyesi, paylaşma
+var ara: CanvasLayer               # ara sahne bantları ve yazısı
+var sahneler
+var _sahne_sira := ""              # bu adımda açılacak ara sahne
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(P.GECE_0)
@@ -85,6 +88,9 @@ func _ready() -> void:
 	ortak.kalite = sahne.kalite
 	ortak.kose = Vector2(1, 1)
 	add_child(ortak)
+	ara = preload("res://scripts/oyun/ara_sahne.gd").new()
+	add_child(ara)
+	sahneler = preload("res://scripts/oyun/ara_sahneler.gd").new(self)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oto="):
 			oto_mod = a.substr(6)
@@ -224,7 +230,7 @@ func _menu() -> void:
 	_ekran.add_child(cizgi)
 	_etiket("Gece şehirde kaç, savaş, tahliye pistine ulaş.", Rect2(0, 182, e.x, 34), 22, P.SOLUK)
 	var y := 250.0
-	var ilk := _dugme("Tek kişi", Rect2(cx - 170, y, 340, 54), func(): basla(1))
+	var ilk := _dugme("Tek kişi", Rect2(cx - 170, y, 340, 54), _tek_kisi)
 	y += 64
 	_dugme("İki kişi (aynı ekran)", Rect2(cx - 170, y, 340, 54), func(): basla(2))
 	y += 64
@@ -238,7 +244,8 @@ func _menu() -> void:
 	var ka := S.KARAKTERLER[_karakter(_karakter_anlat)] as Dictionary
 	_etiket("%s: %s" % [ka["ad"], ka["acik"]], Rect2(cx - 400, y + 48, 800, 24), 15, P.FENER)
 	y += 78
-	_dugme("Nasıl oynanır", Rect2(cx - 170, y, 340, 48), _nasil, 20)
+	_dugme("Nasıl oynanır", Rect2(cx - 170, y, 166, 48), _nasil, 18)
+	_dugme("Hikâye", Rect2(cx + 4, y, 166, 48), func(): sahneler.giris(_menu), 18)
 	y += 58
 	_dugme("Ses: %s" % ("Açık" if kayit["ses"] else "Kapalı"), Rect2(cx - 170, y, 166, 44), func():
 		kayit["ses"] = not kayit["ses"]
@@ -273,6 +280,16 @@ func _nasil() -> void:
 	yz.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	yz.size = Vector2(1020, e.y - 230)
 	_dugme("Geri", Rect2(e.x * 0.5 - 100, e.y - 128, 200, 44), _menu).grab_focus()
+
+## Tek kişilik koşu; ilk kez oynayana önce hikâye.
+func _tek_kisi() -> void:
+	if _insan() and ara.ilk("giris"):
+		sahneler.giris(basla.bind(1))
+	else:
+		basla(1)
+
+func _insan() -> bool:
+	return oto_mod == "" and profil_mod == ""
 
 func basla(n: int) -> void:
 	kisi = n
@@ -490,6 +507,11 @@ func _process(delta: float) -> void:
 				ks.append(girdiler[i].komut(dunya.oyuncular[i], dunya))
 		dunya.adim(sure, ks)
 		_olaylar()
+		if _sahne_sira != "":
+			var ad := _sahne_sira
+			_sahne_sira = ""
+			sahneler.call(ad, func(): pass)
+			return
 		if dunya.kart_hak > 0 and dunya.faz != "bitti" and profil_mod == "" and oto_mod == "":
 			_kart()
 			break
@@ -512,7 +534,12 @@ func _process(delta: float) -> void:
 	if dunya.faz == "bitti":
 		_sonuc_bekle += delta
 		if _sonuc_bekle > 1.6 and durum == "oyun":
-			_sonuc()
+			if _insan() and dunya.sonuc == "kurtuldu":
+				sahneler.kurtulus(_sonuc)
+			elif _insan() and ara.ilk("yenilgi"):
+				sahneler.yenilgi(_sonuc)
+			else:
+				_sonuc()
 
 func _ortam_sesi(delta: float) -> void:
 	_inilti -= delta
@@ -524,6 +551,10 @@ func _ortam_sesi(delta: float) -> void:
 
 func _olaylar() -> void:
 	for e in dunya.olaylar:
+		if kisi == 1 and _insan() and e["t"] in ["tipi", "final"]:
+			var ad: String = "tipi" if e["t"] == "tipi" else "telsiz"
+			if ara.ilk(ad):
+				_sahne_sira = ad
 		sahne.olay(e)
 		arayuz.olay(e)
 		var p = e.get("p")

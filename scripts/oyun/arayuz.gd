@@ -17,6 +17,7 @@ var _hasar := [0.0, 0.0]
 var _zaman := 0.0
 var dokunmatik := false           # ekran tuşları açık
 var nisangah := Vector2(-1, -1)
+var yalniz_hava := false          # ara sahne: gösterge gizli, kar yağar
 var _kar: ArrayMesh               # kar tanesi döşemesi: bir kez kurulur, kaydırılarak çizilir
 var _kar_yer := Vector2.ZERO
 var _hava: Control                # kar, tipi perdesi, kenar karartısı: göstergenin altında, her karede
@@ -127,7 +128,7 @@ func _process(delta: float) -> void:
 	for i in 2:
 		_hasar[i] = maxf(_hasar[i] - delta * 1.8, 0.0)
 	var i2 := 0
-	while i2 < _bildirim.size():
+	while i2 < _bildirim.size() and not yalniz_hava:
 		_bildirim[i2]["t"] += delta
 		if _bildirim[i2]["t"] > 3.2:
 			_bildirim.remove_at(i2)
@@ -219,7 +220,7 @@ func _panel(r: Rect2) -> void:
 	draw_style_box(_kutu, r)
 
 func _draw() -> void:
-	if dunya == null:
+	if dunya == null or yalniz_hava:
 		return
 	var ek := size
 	# hasar / düşük can kenarlığı

@@ -17,6 +17,8 @@ var _pil_isiklari: Array = []      # [PointLight2D, kap indisi]
 var _ates_isiklari: Array = []     # [PointLight2D, ateş indisi]
 var serbest := false              # menüde kamera dünyayı kendi gezer
 var serbest_konum := Vector2.ZERO
+var cekim = null                  # ara sahne kamerası: Vector3(x, y, yakınlık); null: oyunun kendi kamerası
+var ek := Callable()              # ara sahnede en üste eklenen çizim: (CanvasItem)
 var _zemin: Node2D
 var _parcalar: Zemin
 var _ilk := true
@@ -430,6 +432,14 @@ func _process(delta: float) -> void:
 	var s := _sarsinti if sarsinti_acik else 0.0
 	kamera.position = serbest_konum if serbest else m
 	kamera.offset = (_tepme if sarsinti_acik else Vector2.ZERO) + Vector2(_rng.randf_range(-s, s), _rng.randf_range(-s, s))
+	kamera.position_smoothing_enabled = cekim == null
+	if cekim != null:
+		kamera.position = Vector2(cekim.x, cekim.y)
+		kamera.zoom = Vector2(cekim.z, cekim.z)
+		kamera.limit_left = -100000
+		kamera.limit_top = -100000
+		kamera.limit_right = 100000
+		kamera.limit_bottom = 100000
 	var vp := get_viewport_rect().size / kamera.zoom
 	_goruntu_alani = Rect2(kamera.get_screen_center_position() - vp * 0.5, vp).grow(64)
 	_parcalar.iste(_goruntu_alani.grow(260.0), _ilk)
@@ -720,6 +730,10 @@ func _oyuncu_ciz(c, o) -> void:
 ## Duvarların üstü ve ön yüzü varlıkların üstüne çizilmez; etkileşim halkası, yön okları burada.
 func _ustu_ciz(kim: Node2D) -> void:
 	if kim != _ust:
+		return
+	if ek.is_valid():
+		ek.call(_ust)
+	if cekim != null:
 		return
 	for o in dunya.oyuncular:
 		if o.dustu and not o.olu:
