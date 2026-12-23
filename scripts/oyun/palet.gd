@@ -14,14 +14,19 @@ const BUZ := Color("#a9d3e6")      # 2. oyuncu
 const FENER := Color("#ffd89a")    # sıcak ışık
 const ALARM := Color("#e5484d")    # tek vurgu: tehlike, kan, sürü, düşük can
 
-const IC_ZEMIN := Color("#2a2621")
-const IC_CIZGI := Color("#211e1a")
-const CIM := Color("#15211b")
-const AGAC := Color("#0c1611")
-const AGAC_IC := Color("#18271e")
-const ARABA := Color("#26313f")
-const ARABA_CAM := Color("#3f5366")
-const PIST := Color("#1f2a24")
+const IC_ZEMIN := Color("#56412f")
+const CIM := Color("#2c4034")
+const AGAC := Color("#12241d")
+const AGAC_IC := Color("#2a4a3a")
+const ASFALT := Color("#34414f")
+const KALDIRIM := Color("#56677a")
+const BORDUR := Color("#8496a6")
+const SERIT := Color("#b9c4c4")
+const DUVAR_UST := Color("#5c6b7b")
+const DUVAR_ISIK := Color("#a9bccd")
+const DUVAR_YUZ := Color("#5d4a48")   # tuğla ön yüz
+const ARABALAR := [Color("#41607c"), Color("#7a3f3f"), Color("#4d6a58"), Color("#7d6a4a"), Color("#6c7680"), Color("#2f3a48")]
+const PIST := Color("#48545c")
 
 const ZOMBI := Color("#090b0d")
 const ZOMBI_CILT := Color("#5f6d5c")
@@ -36,7 +41,7 @@ const PANEL := Color(0.055, 0.075, 0.1, 0.88)
 const PANEL_KENAR := Color("#3a4a5b")
 
 # ortam ışığı (CanvasModulate) ve ışıklar
-const ORTAM := Color(0.43, 0.48, 0.62)
-const LAMBA := Color("#9fb4c6")
+const ORTAM := Color(0.52, 0.58, 0.72)
+const LAMBA := Color("#ffd9a6")
 const GUVENLI_LAMBA := Color("#ffcf8a")
 const CIGIRTKAN := Color("#c79ad0")

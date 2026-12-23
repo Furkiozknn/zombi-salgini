@@ -5,6 +5,10 @@ extends Node2D
 const S = preload("res://scripts/sim/sabit.gd")
 const P = preload("res://scripts/oyun/palet.gd")
 const Kayit = preload("res://scripts/oyun/kayit.gd")
+const Zemin = preload("res://scripts/oyun/zemin.gd")
+const Atlas = preload("res://scripts/oyun/atlas.gd")
+
+const FENER_GUC := 0.82
 
 var dunya
 var kamera: Camera2D
@@ -14,9 +18,18 @@ var _ates_isiklari: Array = []     # [PointLight2D, ateş indisi]
 var serbest := false              # menüde kamera dünyayı kendi gezer
 var serbest_konum := Vector2.ZERO
 var _zemin: Node2D
+var _parcalar: Zemin
+var _ilk := true
+var _suzgec := Light2D.SHADOW_FILTER_PCF5
 var _lekeler: Node2D
 var _varlik: Node2D
 var _ust: Node2D
+var _parilti: Node2D              # kendi ışığı olan şeyler: alev, göz, namlu, lamba halesi (toplanır)
+var _atlas: SubViewport
+var doku: Texture2D
+var _ayak: Array = []             # oyuncunun son ayak izleri [konum, açı]
+var _ayak_yol := [0.0, 0.0]
+var _efekt_t := 0.0               # kor, duman ve nefes doğurma saati
 var _ortam: CanvasModulate
 var _fenerler: Array = []
 var _auralar: Array = []
@@ -39,7 +52,14 @@ static var _yuvarlak_doku: Texture2D
 func kur(d) -> void:
 	dunya = d
 	for c in get_children():
-		c.queue_free()
+		if c != _atlas:
+			c.queue_free()
+	if _atlas == null:
+		_atlas = Atlas.pisir()
+		add_child(_atlas)
+		doku = _atlas.get_texture()
+	_ayak.clear()
+	_ayak_yol = [0.0, 0.0]
 	_fenerler.clear()
 	_auralar.clear()
 	_parlamalar.clear()
@@ -51,17 +71,12 @@ func kur(d) -> void:
 	_ortam = CanvasModulate.new()
 	_ortam.color = P.ORTAM
 	add_child(_ortam)
-	var dis := ColorRect.new()
-	dis.color = P.GECE_0
-	dis.light_mask = 0       # haritanın altında kalan tam ekran yüzeye ışık hesaplanmaz
-	dis.mouse_filter = Control.MOUSE_FILTER_IGNORE   # yoksa fare olaylarını yutar, nişan çalışmaz
-	dis.position = Vector2(-2000, -2000)
-	dis.size = Vector2(S.W * S.T + 4000, S.H * S.T + 4000)
-	add_child(dis)
 	_zemin = Node2D.new()
 	add_child(_zemin)
 	_orman_ciz()
-	_zemin_pisir(d.harita)
+	_parcalar = Zemin.new()
+	_parcalar.h = d.harita
+	_zemin.add_child(_parcalar)
 	_lekeler = Node2D.new()
 	_lekeler.draw.connect(_lekeleri_ciz.bind(_lekeler))
 	add_child(_lekeler)
@@ -72,15 +87,22 @@ func kur(d) -> void:
 	_ust.draw.connect(_ustu_ciz.bind(_ust))
 	_ust.z_index = 5
 	add_child(_ust)
+	_parilti = Node2D.new()
+	var topla := CanvasItemMaterial.new()
+	topla.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	topla.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_parilti.material = topla
+	_parilti.draw.connect(_parilti_ciz.bind(_parilti))
+	add_child(_parilti)
 	_golgeler()
 	for o in d.oyuncular:
 		var f := PointLight2D.new()
 		f.texture = _koni_doku
 		f.texture_scale = 4.6
 		f.color = P.FENER
-		f.energy = 1.5
+		f.energy = FENER_GUC
 		f.shadow_enabled = true
-		f.shadow_filter = Light2D.SHADOW_FILTER_PCF5
+		f.shadow_filter = _suzgec
 		f.shadow_filter_smooth = 2.0
 		f.shadow_color = Color(0, 0, 0, 0.92)
 		add_child(f)
@@ -89,7 +111,7 @@ func kur(d) -> void:
 		a.texture = _yuvarlak_doku
 		a.texture_scale = 1.5
 		a.color = P.FENER.lerp(Color.WHITE, 0.3)
-		a.energy = 0.6
+		a.energy = 0.22
 		add_child(a)
 		_auralar.append(a)
 		var pa := PointLight2D.new()
@@ -102,19 +124,21 @@ func kur(d) -> void:
 	for lp in d.harita.lambalar:
 		var l := PointLight2D.new()
 		l.texture = _yuvarlak_doku
-		l.texture_scale = 1.6
+		l.texture_scale = 2.2
 		l.color = P.LAMBA
-		l.energy = 0.55
-		l.position = lp
+		l.energy = 0.52
+		l.position = lp + Vector2(0, 13)
 		add_child(l)
 		_lambalar.append(l)
+		if _lambalar.size() % 4 == 2:
+			l.set_meta(&"bozuk", true)
 	for b in d.harita.binalar:
 		if b["guvenli"]:
 			var l2 := PointLight2D.new()
 			l2.texture = _yuvarlak_doku
 			l2.texture_scale = 1.9
 			l2.color = P.GUVENLI_LAMBA
-			l2.energy = 0.95
+			l2.energy = 0.46
 			l2.position = d.harita.merkez(b["r"].get_center())
 			add_child(l2)
 			_lambalar.append(l2)
@@ -154,6 +178,12 @@ func kur(d) -> void:
 		pl.position = d.harita.merkez(d.kaplar[i]["p"])
 		add_child(pl)
 		_pil_isiklari.append([pl, i])
+	for l in _lambalar:
+		l.range_item_cull_mask = 2       # zemine işlendi, burada yalnız resimleri aydınlatır
+		_parcalar.isiklar.append([l.position, 128.0 * l.texture_scale, l.energy, l.color])
+	for pl2 in _pil_isiklari:
+		pl2[0].range_item_cull_mask = 2
+	_varlik.light_mask = 3
 	kamera = Camera2D.new()
 	kamera.position_smoothing_enabled = true
 	kamera.position_smoothing_speed = 7.0
@@ -165,6 +195,13 @@ func kur(d) -> void:
 	kamera.position = d.merkez()
 	kamera.reset_smoothing()
 	kamera.make_current()
+	_ilk = true
+
+## Görüntü kademesi: yavaş aygıtta el fenerinin gölgesi yumuşatılmaz (tablette karenin altıda biri buydu).
+func kalite(k: int) -> void:
+	_suzgec = Light2D.SHADOW_FILTER_PCF5 if k == 0 else Light2D.SHADOW_FILTER_NONE
+	for f in _fenerler:
+		f.shadow_filter = _suzgec
 
 ## Telefonda harita kenarında oyuncu yazıların ve ekran tuşlarının altında kalmasın: kamera kenarı aşar, dışarısı ormandır.
 func dokunmatik_pay(acik: bool) -> void:
@@ -174,61 +211,32 @@ func dokunmatik_pay(acik: bool) -> void:
 	kamera.limit_right = S.W * S.T + p.x
 	kamera.limit_bottom = S.H * S.T + p.y
 
-## Zemin bir kez bir SubViewport'ta çizilir, parçalara bölünüp doku olarak gösterilir (her kare binlerce
-## çizim komutunu ve ışık geçişlerini önler).
-func _zemin_pisir(h) -> void:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(S.W * S.T, S.H * S.T)
-	vp.disable_3d = true
-	vp.transparent_bg = false
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var z := Zemin.new()
-	z.h = h
-	vp.add_child(z)
-	add_child(vp)
-	await RenderingServer.frame_post_draw
-	if not is_instance_valid(vp):
-		return
-	var img := vp.get_texture().get_image()
-	vp.queue_free()
-	if not is_instance_valid(_zemin):
-		return
-	var P2 := 192     # küçük parça: her parça yalnız kendine değen ışıkları hesaplar
-	for y in range(0, img.get_height(), P2):
-		for x in range(0, img.get_width(), P2):
-			var r := Rect2i(x, y, mini(P2, img.get_width() - x), mini(P2, img.get_height() - y))
-			var sp := Sprite2D.new()
-			sp.texture = ImageTexture.create_from_image(img.get_region(r))
-			sp.centered = false
-			sp.position = Vector2(x, y)
-			_zemin.add_child(sp)
-
-## Haritanın çevresi: karanlık orman. Parça parça ağ, ışık yalnız değdiği parçada hesaplanır.
+## Haritanın çevresi: karlı orman. Dört öbek bir kez kurulur, sırayla kullanılır.
+static var _orman: Array = []
 func _orman_ciz() -> void:
-	var g := RandomNumberGenerator.new()
-	g.seed = 4242
+	var B := 256
+	if _orman.is_empty():
+		var g := RandomNumberGenerator.new()
+		g.seed = 4242
+		for n in 4:
+			var k := Kayit.new()
+			for i in 9:
+				Zemin.cam(k, Vector2(g.randf_range(20, B - 20), g.randf_range(20, B - 20)), g.randf_range(17.0, 26.0), g)
+			_orman.append(k.ag())
 	var en: int = S.W * S.T
 	var boy: int = S.H * S.T
-	var B := 256
-	for y in range(-B * 3, boy + B * 3, B):
-		for x in range(-B * 4, en + B * 4, B):
-			var kare := Rect2(x, y, B, B)
-			if Rect2(0, 0, en, boy).encloses(kare):
-				continue
-			var k := Kayit.new()
-			k.draw_rect(kare, P.CIM)
-			for i in 7:
-				var m := kare.position + Vector2(g.randf_range(20, B - 20), g.randf_range(20, B - 20))
-				if Rect2(0, 0, en, boy).grow(24).has_point(m):
+	var zk := Kayit.new()
+	zk.draw_rect(Rect2(0, 0, B, B), P.CIM.darkened(0.25))
+	var yer := zk.ag()
+	for kat in 2:
+		for y in range(-B * 2, boy + B * 2, B):
+			for x in range(-B * 3, en + B * 3, B):
+				if Rect2(0, 0, en, boy).encloses(Rect2(x, y, B, B)):
 					continue
-				var r := g.randf_range(17.0, 25.0)
-				k.draw_circle(m + Vector2(4, 6), r, Color(0, 0, 0, 0.35))
-				k.draw_circle(m, r, P.AGAC)
-				k.draw_circle(m + Vector2(-3, -3), r * 0.7, P.AGAC_IC)
-				k.draw_circle(m + Vector2(-5, -6), r * 0.35, P.AGAC_IC.lightened(0.06))
-			var mi := MeshInstance2D.new()
-			mi.mesh = k.ag()
-			_zemin.add_child(mi)
+				var mi := MeshInstance2D.new()
+				mi.mesh = yer if kat == 0 else _orman[posmod(x / B * 7 + y / B * 3, 4)]
+				mi.position = Vector2(x, y)
+				_zemin.add_child(mi)
 
 func _dokular() -> void:
 	if _koni_doku != null:
@@ -256,27 +264,30 @@ func _dokular() -> void:
 ## Duvar, ağaç ve araba ışığı keser (birleştirilmiş yatay şeritler).
 func _golgeler() -> void:
 	var h = dunya.harita
+	var gecti := {}
 	for y in S.H:
-		var x := 0
-		while x < S.W:
+		for x in S.W:
 			var tt: int = h.t(x, y)
-			if tt == S.DUVAR or tt == S.ARABA:
-				var x0 := x
-				while x < S.W and h.t(x, y) == tt:
-					x += 1
-				var r := Rect2(x0 * S.T, y * S.T, (x - x0) * S.T, S.T)
+			if tt == S.AGAC:
+				var m: Vector2 = h.merkez(Vector2i(x, y))
+				var pts := PackedVector2Array()
+				for i in 6:
+					pts.append(m + Vector2.from_angle(i * TAU / 6.0) * 11.0)
+				_occluder(pts)
+			elif (tt == S.DUVAR or tt == S.ARABA) and not gecti.has(y * S.W + x):      # olabildiğince büyük dikdörtgenler
+				var en := 1
+				while x + en < S.W and h.t(x + en, y) == tt and not gecti.has(y * S.W + x + en):
+					en += 1
+				var boy := 1
+				while y + boy < S.H and range(en).all(func(i): return h.t(x + i, y + boy) == tt and not gecti.has((y + boy) * S.W + x + i)):
+					boy += 1
+				for j in boy:
+					for i in en:
+						gecti[(y + j) * S.W + x + i] = true
+				var r := Rect2(x * S.T, y * S.T, en * S.T, boy * S.T)
 				if tt == S.ARABA:
 					r = r.grow(-5)
 				_occluder(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]))
-			elif tt == S.AGAC:
-				var m: Vector2 = h.merkez(Vector2i(x, y))
-				var pts := PackedVector2Array()
-				for i in 8:
-					pts.append(m + Vector2.from_angle(i * TAU / 8.0) * 11.0)
-				_occluder(pts)
-				x += 1
-			else:
-				x += 1
 
 func _occluder(pts: PackedVector2Array) -> void:
 	var o := LightOccluder2D.new()
@@ -300,7 +311,12 @@ func olay(e: Dictionary) -> void:
 			var guc: float = [0.0, 2.5, 6.0, 1.8, 0.6][e["s"]]
 			_tepme += -(e["yon"] as Vector2) * guc
 			_sarsinti = maxf(_sarsinti, guc * 0.6)
-			_leke_liste.append({"p": (e["p"] as Vector2) + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-14, 14)), "r": 1.6, "a": _rng.randf() * TAU, "renk": P.FENER.darkened(0.45), "tur": 1})
+			var yon: Vector2 = e["yon"]
+			if e["s"] != S.YAY:
+				_leke_liste.append({"p": (e["p"] as Vector2) + Vector2(_rng.randf_range(-14, 14), _rng.randf_range(-14, 14)), "r": 5.0, "a": _rng.randf() * TAU, "renk": Color.WHITE, "h": Atlas.KOVAN})
+				_parcacik.append({"p": (e["p"] as Vector2) + yon * 9.0, "v": Vector2.ZERO, "t": 0.0, "omur": 0.07, "renk": P.FENER, "r": 26.0 + 5.0 * guc, "namlu": yon.angle()})
+				for i in 3:
+					_duman((e["p"] as Vector2) + yon * 10.0, yon.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(25, 80), 0.6, 9.0, Color(0.62, 0.66, 0.72, 0.20))
 		"vur":
 			_parcacik.append({"p": (e["p"] as Vector2) + (e["yon"] as Vector2) * 30.0, "v": Vector2.ZERO, "t": 0.0, "omur": 0.14, "renk": P.KUM, "r": 0.0, "yay": (e["yon"] as Vector2).angle()})
 		"isabet":
@@ -310,7 +326,8 @@ func olay(e: Dictionary) -> void:
 			if _rng.randf() < 0.5:
 				_leke(e["p"] + (e["yon"] as Vector2) * 14.0, _rng.randf_range(5, 9))
 		"zombi_oldu":
-			_leke(e["p"], 13.0 if e["tur"] != 2 else 20.0)
+			_leke(e["p"] + (e["yon"] as Vector2) * 12.0, 13.0 if e["tur"] != 2 else 20.0)
+			_leke_liste.append({"p": e["p"], "r": 64.0, "a": (e["yon"] as Vector2).angle() + PI + _rng.randf_range(-0.7, 0.7), "renk": Color.WHITE, "h": Atlas.ceset(e["tur"], _rng.randi() % 6)})
 			for i in 10:
 				var v2: Vector2 = Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(40, 160) + (e["yon"] as Vector2) * 80.0
 				_parcacik.append({"p": e["p"], "v": v2, "t": 0.0, "omur": _rng.randf_range(0.3, 0.6), "renk": P.KAN, "r": _rng.randf_range(2, 3.5)})
@@ -326,7 +343,9 @@ func olay(e: Dictionary) -> void:
 			_kivilcim(e["p"], 40, P.ATES)
 			_kivilcim(e["p"], 24, P.FENER)
 			_parcacik.append({"p": e["p"], "v": Vector2.ZERO, "t": 0.0, "omur": 0.3, "renk": Color(P.FENER, 0.8), "r": S.PATLAMA_R * 0.8})
-			_leke_liste.append({"p": e["p"], "r": 34.0, "a": 0.0, "renk": Color("#15110f"), "tur": 0})
+			_leke_liste.append({"p": e["p"], "r": 130.0, "a": 0.0, "renk": Color(0.02, 0.02, 0.03, 0.85), "h": Atlas.PUF})
+			for i in 9:
+				_duman(e["p"], Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(20, 110), _rng.randf_range(1.0, 1.8), 30.0, Color(0.10, 0.10, 0.11, 0.55))
 			_lekeler.queue_redraw()
 		"buz_kirildi":
 			_sarsinti = maxf(_sarsinti, 2.0)
@@ -350,14 +369,43 @@ func olay(e: Dictionary) -> void:
 			_kivilcim(e["p"], 14, P.FENER)
 
 func _leke(p: Vector2, r: float) -> void:
-	_leke_liste.append({"p": p, "r": r, "a": _rng.randf() * TAU, "renk": P.KAN, "tur": 0})
+	_leke_liste.append({"p": p, "r": r * 3.0, "a": _rng.randf() * TAU, "renk": Color.WHITE, "h": Atlas.KAN + _rng.randi() % 4})
 	if _leke_liste.size() > 260:
 		_leke_liste.remove_at(0)
 	_lekeler.queue_redraw()
 
 func _kivilcim(p: Vector2, n: int, renk: Color) -> void:
 	for i in n:
-		_parcacik.append({"p": p, "v": Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(40, 140), "t": 0.0, "omur": _rng.randf_range(0.15, 0.35), "renk": renk, "r": 1.4})
+		_parcacik.append({"p": p, "v": Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(40, 140), "t": 0.0, "omur": _rng.randf_range(0.15, 0.35), "renk": renk, "r": 1.4, "kor": true})
+
+## Büyüyerek dağılan yumuşak duman; nefes, namlu ve ateş dumanı da budur.
+func _duman(p: Vector2, v: Vector2, omur: float, r: float, renk: Color) -> void:
+	_parcacik.append({"p": p, "v": v, "t": 0.0, "omur": omur, "renk": renk, "r": r, "duman": true})
+
+func _efektler(delta: float) -> void:
+	_efekt_t += delta
+	var vur := _efekt_t > 0.16
+	if vur:
+		_efekt_t = 0.0
+		for a in dunya.atesler:
+			var ap: Vector2 = a["p"]
+			if float(a["kalan"]) > 0.0 and _gorunur(ap):
+				_parcacik.append({"p": ap + Vector2(_rng.randf_range(-6, 6), -6), "v": Vector2(_rng.randf_range(-22, 10), _rng.randf_range(-95, -45)), "t": 0.0, "omur": _rng.randf_range(0.5, 1.1), "renk": P.ATES, "r": 1.3, "kor": true})
+				if _rng.randf() < 0.45:
+					_duman(ap + Vector2(0, -16), Vector2(_rng.randf_range(-34, -8), _rng.randf_range(-60, -34)), 1.7, 13.0, Color(0.30, 0.31, 0.34, 0.20))
+	for i in dunya.oyuncular.size():
+		var o = dunya.oyuncular[i]
+		if not o.ayakta():
+			continue
+		if vur and fmod(_zaman + i * 0.9, 2.4) < 0.34:       # soğukta nefes
+			_duman(o.p + o.yon * 13.0, o.yon * 26.0 + Vector2(-8, -6), 0.9, 6.0, Color(0.80, 0.88, 0.96, 0.17))
+		if o.mesafe - _ayak_yol[i] > 25.0:
+			_ayak_yol[i] = o.mesafe
+			if dunya.disarida(o.p):
+				_ayak.append([o.p, o.v.angle()])
+				if _ayak.size() > 70:
+					_ayak.pop_front()
+				_lekeler.queue_redraw()
 
 # ------------------------------------------------------------------ kare
 
@@ -384,6 +432,8 @@ func _process(delta: float) -> void:
 	kamera.offset = (_tepme if sarsinti_acik else Vector2.ZERO) + Vector2(_rng.randf_range(-s, s), _rng.randf_range(-s, s))
 	var vp := get_viewport_rect().size / kamera.zoom
 	_goruntu_alani = Rect2(kamera.get_screen_center_position() - vp * 0.5, vp).grow(64)
+	_parcalar.iste(_goruntu_alani.grow(260.0), _ilk)
+	_ilk = false
 	# ışıklar
 	for i in dunya.oyuncular.size():
 		var o = dunya.oyuncular[i]
@@ -392,7 +442,7 @@ func _process(delta: float) -> void:
 		f.visible = gorunur and not o.dustu
 		f.position = o.p + o.yon * 6.0
 		f.rotation = o.yon.angle()
-		f.energy = 1.5 + sin(_zaman * 31.0 + i) * 0.02
+		f.energy = FENER_GUC + sin(_zaman * 31.0 + i) * 0.02
 		_auralar[i].visible = gorunur
 		_auralar[i].position = o.p
 		var pa: PointLight2D = _parlamalar[i]
@@ -400,6 +450,8 @@ func _process(delta: float) -> void:
 		pa.visible = pa.energy > 0.01
 	for l in _lambalar:
 		l.visible = _isik_gorunur(l)
+		if l.visible and l.has_meta(&"bozuk"):      # bozuk lamba arada bir titrer
+			l.energy = 0.52 * (0.35 if sin(_zaman * 2.1 + l.position.x) > 0.80 and sin(_zaman * 47.0) > -0.2 else 1.0)
 	if dunya.faz == "inis" or dunya.faz == "final":
 		_heli_isik.energy = 1.3 if dunya.faz == "inis" else 0.35 + 0.25 * sin(_zaman * 3.0)
 	_heli_isik.visible = _heli_isik.energy > 0.0 and _isik_gorunur(_heli_isik)
@@ -422,28 +474,22 @@ func _process(delta: float) -> void:
 		else:
 			i2 += 1
 	_varlik.queue_redraw()
+	_parilti.queue_redraw()
 	_ust.queue_redraw()
+	_efektler(delta)
 
 # ------------------------------------------------------------------ çizim
 
 func _lekeleri_ciz(kim: Node2D) -> void:
 	if kim != _lekeler:
 		return   # silinmeyi bekleyen eski düğüm
-	var ky := Kayit.new()
+	var k := Atlas.new()
+	for i in _ayak.size():
+		k.koy(Atlas.IZ, _ayak[i][0], _ayak[i][1], 19.0, Color(0.03, 0.05, 0.09, 0.42 * float(i + 1) / _ayak.size()))
 	for l in _leke_liste:
-		var p: Vector2 = l["p"]
-		var c: Color = l["renk"]
-		if l["tur"] == 1:
-			ky.draw_rect(Rect2(p - Vector2(2, 1), Vector2(4, 2)), c)
-			continue
-		var r: float = l["r"]
-		c.a = 0.75
-		ky.draw_circle(p, r, c)
-		for k in 5:
-			var a: float = l["a"] + k * 1.3
-			ky.draw_circle(p + Vector2.from_angle(a) * r * (0.8 + 0.25 * (k % 3)), r * 0.38, c)
-	_leke_ag = ky.ag()
-	_lekeler.draw_mesh(_leke_ag, null)
+		k.koy(l["h"], l["p"], l["a"], l["r"], l["renk"])
+	_leke_ag = k.ag()
+	_lekeler.draw_mesh(_leke_ag, doku)
 
 func _isik_gorunur(l: PointLight2D) -> bool:
 	return _goruntu_alani.grow(128.0 * l.texture_scale).has_point(l.position)
@@ -451,86 +497,47 @@ func _isik_gorunur(l: PointLight2D) -> bool:
 func _gorunur(p: Vector2) -> bool:
 	return _goruntu_alani.has_point(p)
 
+const GOLGE := Color(0.0, 0.01, 0.03, 0.85)
+
 func _varliklari_ciz(kim: Node2D) -> void:
 	if kim != _varlik:
 		return
-	var c := Kayit.new()
+	var c := Atlas.new()
 	var h = dunya.harita
-	# kaplar
 	for k in dunya.kaplar:
 		var kp: Vector2 = h.merkez(k["p"])
-		if not _gorunur(kp):
-			continue
-		var r := Rect2(kp - Vector2(11, 9), Vector2(22, 18))
-		c.draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.35))
-		c.draw_rect(r, Color("#3b342b") if not k["acik"] else Color("#24201b"))
-		c.draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), Color("#4e463a") if not k["acik"] else Color("#2c2721"))
-		c.draw_line(Vector2(kp.x, r.position.y + 5), Vector2(kp.x, r.end.y - 2), Color(0, 0, 0, 0.4), 1.0)
-		if not k["acik"]:
-			var parilti := 0.35 + 0.3 * sin(_zaman * 3.0 + kp.x * 0.05)
-			c.draw_circle(kp + Vector2(0, -1), 2.0, Color(P.KUM, parilti))
+		if _gorunur(kp):
+			c.koy(Atlas.PUF, kp + Vector2(3, 4), 0.0, 46.0, GOLGE)
+			c.koy(_KAP_ACIK if k["acik"] else _KAP, kp, 0.0, 40.0, Color.WHITE)
 	for pi in _pil_isiklari:
 		var acik: bool = dunya.kaplar[pi[1]]["acik"]
-		var yan := fmod(_zaman, 1.2) < 0.6
-		(pi[0] as PointLight2D).energy = 0.0 if acik else (1.1 if yan else 0.25)
+		(pi[0] as PointLight2D).energy = 0.0 if acik else (1.0 if fmod(_zaman, 1.2) < 0.6 else 0.25)
 		pi[0].visible = not acik and _isik_gorunur(pi[0])
-		if not acik:
-			var pp: Vector2 = h.merkez(dunya.kaplar[pi[1]]["p"])
-			c.draw_circle(pp + Vector2(7, -5), 2.5, P.FENER if yan else P.FENER.darkened(0.6))
-	# ateşler: varil ve soba
+	# ateşler: varil ve soba (alevleri parıltı katında)
 	for ai2 in _ates_isiklari:
 		var a: Dictionary = dunya.atesler[ai2[1]]
 		var ap: Vector2 = a["p"]
 		var kalan: float = a["kalan"]
-		var yan2: bool = kalan > 0.0
 		var al2: PointLight2D = ai2[0]
-		al2.energy = (2.6 + 0.3 * sin(_zaman * 13.0 + ap.x) + 0.06 * sin(_zaman * 29.0)) * clampf(kalan / 12.0, 0.3, 1.0) if yan2 else 0.0
-		al2.visible = yan2 and _goruntu_alani.grow(200).has_point(ap)
+		al2.energy = (0.85 + 0.16 * sin(_zaman * 13.0 + ap.x) + 0.08 * sin(_zaman * 29.0)) * clampf(kalan / 12.0, 0.3, 1.0) if kalan > 0.0 else 0.0
+		al2.visible = kalan > 0.0 and _goruntu_alani.grow(200).has_point(ap)
 		if not _gorunur(ap):
 			continue
-		if yan2:
-			# sıcak hale (ısınma alanı kadar)
-			for g in 4:
-				c.draw_circle(ap, S.ATES_R * (1.0 - g * 0.22), Color(P.ATES, 0.035 + g * 0.02))
-		if a["tur"] == "soba":
-			c.draw_rect(Rect2(ap - Vector2(11, 9), Vector2(22, 18)), Color("#2b2a28"))
-			c.draw_rect(Rect2(ap - Vector2(11, 9), Vector2(22, 18)), Color("#4a4741"), false, 2.0)
-			c.draw_line(ap + Vector2(6, -9), ap + Vector2(6, -18), Color("#4a4741"), 4.0)
-			c.draw_rect(Rect2(ap + Vector2(-6, -2), Vector2(12, 7)), P.ATES if yan2 else Color(0, 0, 0, 0.6))
-		else:
-			if a.has("patladi"):                 # patlamış varil: yarılmış gövde
-				for pk in 5:
-					c.draw_line(ap + Vector2.from_angle(pk * 1.3) * 5.0, ap + Vector2.from_angle(pk * 1.3 + 0.3) * 14.0, Color("#3b2f28"), 4.0)
-				continue
-			c.draw_circle(ap + Vector2(2, 3), 11.0, Color(0, 0, 0, 0.35))
-			c.draw_circle(ap, 10.0, Color("#3b2f28"))
-			c.draw_arc(ap, 10.0, 0, TAU, 20, Color("#5a4636"), 2.0)
-			c.draw_circle(ap, 6.5, Color("#1a1512"))
-		if yan2:
-			for f in 4:
-				var fa := _zaman * (5.0 + f) + f * 1.7
-				var fp := ap + Vector2(cos(fa) * 3.0, -2.0 - f * 2.0 + sin(fa * 1.3) * 1.5)
-				c.draw_circle(fp, 4.5 - f * 0.9, P.ATES.lerp(P.FENER, f * 0.25) if a["tur"] == "varil" else Color(0, 0, 0, 0))
-			if kalan < 20.0 and fmod(_zaman, 0.8) < 0.4:
-				c.draw_arc(ap, 15.0, 0, TAU * kalan / 20.0, 18, Color(P.ATES, 0.7), 1.5)
-		else:
-			c.draw_circle(ap + Vector2(-2, 1), 2.0, Color("#3a3633"))
-			c.draw_circle(ap + Vector2(2, -1), 1.6, Color("#3a3633"))
+		if a.has("patladi"):
+			c.koy(_VARIL_YARIK, ap, ap.x, 46.0, Color.WHITE)
+			continue
+		c.koy(Atlas.PUF, ap + Vector2(4, 5), 0.0, 46.0, GOLGE)
+		c.koy(_SOBA if a["tur"] == "soba" else _VARIL, ap, 0.0, 44.0 if a["tur"] == "soba" else 46.0, Color.WHITE)
 	# tezgâh ve telsiz
 	for b in h.binalar:
 		if b["guvenli"] and b["tezgah"] != Vector2i(-1, -1):
 			var tp: Vector2 = h.merkez(b["tezgah"])
 			if _gorunur(tp):
-				c.draw_rect(Rect2(tp - Vector2(15, 10), Vector2(30, 20)), Color("#4a3d2e"))
-				c.draw_rect(Rect2(tp - Vector2(15, 10), Vector2(30, 5)), Color("#5f4f3b"))
-				c.draw_line(tp + Vector2(-8, 2), tp + Vector2(2, -2), P.SOLUK, 2.0)
-				c.draw_circle(tp + Vector2(8, 3), 3.0, P.SOLUK.darkened(0.3))
-	var tl: Vector2 = h.telsiz
-	if _gorunur(tl):
-		c.draw_rect(Rect2(tl - Vector2(10, 8), Vector2(20, 16)), Color("#2f3a40"))
-		c.draw_line(tl + Vector2(6, -8), tl + Vector2(10, -22), P.SOLUK, 1.5)
-		if dunya.faz == "yol":
-			c.draw_circle(tl + Vector2(-4, 0), 2.5, P.FENER if fmod(_zaman, 1.0) < 0.5 else P.FENER.darkened(0.6))
+				c.koy(Atlas.PUF, tp + Vector2(4, 5), 0.0, 54.0, GOLGE)
+				c.koy(_TEZGAH, tp, 0.0, 44.0, Color.WHITE)
+	if _gorunur(h.telsiz):
+		c.koy(Atlas.PUF, h.telsiz + Vector2(3, 5), 0.0, 44.0, GOLGE)
+		c.koy(_TELSIZ, h.telsiz, 0.0, 44.0, Color.WHITE)
 	# barikatlar
 	for bi in dunya.barikatlar:
 		var cp: Vector2 = h.merkez(Vector2i(bi % S.W, bi / S.W))
@@ -539,209 +546,184 @@ func _varliklari_ciz(kim: Node2D) -> void:
 		var oran: float = dunya.barikatlar[bi] / S.BARIKAT_CAN
 		var dikey: bool = S.kati(h.t(bi % S.W, bi / S.W - 1))
 		var n := 1 + int(ceil(oran * 2.0))
+		c.koy(Atlas.PUF, cp + Vector2(3, 4), 0.0, 48.0, GOLGE)
 		for j in n:
-			var o := -8.0 + j * 8.0
-			var a := cp + (Vector2(o, -14) if dikey else Vector2(-14, o))
-			var b2 := cp + (Vector2(o + 3, 14) if dikey else Vector2(14, o + 3))
-			c.draw_line(a + Vector2(1, 2), b2 + Vector2(1, 2), Color(0, 0, 0, 0.4), 6.0)
-			c.draw_line(a, b2, Color("#6b5a45"), 5.0)
-			c.draw_line(a, b2, Color("#7d6a52"), 1.5)
+			var o := -9.0 + j * 9.0
+			c.koy(_PLAKA, cp + (Vector2(o, 0) if dikey else Vector2(0, o)), (PI * 0.5 if dikey else 0.0) + [0.07, -0.09, 0.05][j % 3], 38.0, Color.WHITE)
 	# yerdeki eşya
 	for y in dunya.yerler:
-		var yp: Vector2 = y["p"]
-		if _gorunur(yp):
-			_esya_ciz(c, yp, y["tur"], y["n"])
-	# çalan saatler
+		if _gorunur(y["p"]):
+			_esya_ciz(c, y["p"], y["tur"], y["n"])
 	for st in dunya.saatler:
-		var sp: Vector2 = st["p"] + Vector2(sin(_zaman * 60.0) * 1.5, 0)
-		if _gorunur(sp):
-			for hk in 2:
-				var hr := fmod(_zaman * 1.6 + hk * 0.5, 1.0)
-				c.draw_arc(sp, 12.0 + hr * 46.0, 0, TAU, 32, Color(P.FENER, 0.5 * (1.0 - hr)), 2.0)
-			_saat_ciz(c, sp)
-	# zombiler
+		if _gorunur(st["p"]):
+			c.koy(_SAAT, st["p"] + Vector2(sin(_zaman * 60.0) * 1.5, 0), sin(_zaman * 47.0) * 0.12, 30.0, Color.WHITE)
 	for z in dunya.zombiler:
 		if _gorunur(z.p):
 			_zombi_ciz(c, z)
-	# oyuncular
 	for o in dunya.oyuncular:
 		if not o.olu and not o.bindi:
 			_oyuncu_ciz(c, o)
-	# izler
+	for pc in _parcacik:
+		if pc["t"] < 0.0 or pc.has("kor") or pc.has("namlu") or pc.has("halka") or pc.has("yay"):
+			continue
+		var k2: float = 1.0 - pc["t"] / pc["omur"]
+		if pc.has("duman"):
+			c.koy(Atlas.PUF, pc["p"], pc["t"], pc["r"] * (5.2 - 2.8 * k2), Color(pc["renk"], pc["renk"].a * k2))
+		else:
+			c.koy(Atlas.DAMLA, pc["p"], 0.0, pc["r"] * (1.2 + 1.2 * k2), Color(pc["renk"], k2 * pc["renk"].a))
+	c.bas(_varlik, doku)
+
+static var _KAP := Atlas.esya("kap")
+static var _KAP_ACIK := Atlas.esya("kap_acik")
+static var _VARIL := Atlas.esya("varil")
+static var _VARIL_YARIK := Atlas.esya("varil_yarik")
+static var _SOBA := Atlas.esya("soba")
+static var _TEZGAH := Atlas.esya("tezgah")
+static var _TELSIZ := Atlas.esya("telsiz")
+static var _PLAKA := Atlas.esya("plaka")
+static var _SAAT := Atlas.esya("saat")
+
+## Kendi ışığı olanlar: karanlıkta da parlar, üst üste toplanır.
+func _parilti_ciz(kim: Node2D) -> void:
+	if kim != _parilti:
+		return
+	var c := Atlas.new()
+	var h = dunya.harita
+	for l in _lambalar:
+		if l.visible:
+			c.koy(Atlas.NOKTA, l.position, 0.0, 74.0, Color(l.color, 0.9 * l.energy))
+	for k in dunya.kaplar:            # aranmamış dolapta hafif parıltı
+		if not k["acik"]:
+			var kp: Vector2 = h.merkez(k["p"])
+			if _gorunur(kp):
+				c.koy(Atlas.NOKTA, kp + Vector2(0, 1), 0.0, 15.0, Color(P.KUM, 0.22 + 0.20 * sin(_zaman * 3.0 + kp.x * 0.05)))
+	for pi in _pil_isiklari:
+		if pi[0].visible:
+			c.koy(Atlas.NOKTA, pi[0].position + Vector2(8, -6), 0.0, 34.0, Color(P.FENER, 0.9 * pi[0].energy))
+	for ai2 in _ates_isiklari:
+		if not ai2[0].visible:
+			continue
+		var a: Dictionary = dunya.atesler[ai2[1]]
+		var ap: Vector2 = a["p"]
+		var guc: float = clampf(a["kalan"] / 12.0, 0.4, 1.0)
+		var soba: bool = a["tur"] == "soba"
+		var agiz := ap + (Vector2(0, 5) if soba else Vector2.ZERO)
+		c.koy(Atlas.PUF, ap, 0.0, S.ATES_R * 2.1, Color(P.ATES, 0.16 * guc))
+		c.koy(Atlas.NOKTA, agiz, 0.0, 120.0 + 6.0 * sin(_zaman * 17.0), Color(P.ATES, 0.62 * guc))
+		for f in 5:
+			var fa := _zaman * (7.0 + f * 1.7) + f * 2.1 + ap.x
+			var boy := (15.0 if soba else 31.0) * guc * (0.78 + 0.30 * sin(fa)) * (1.0 - 0.10 * f)
+			c.uzun(Atlas.ALEV, agiz + Vector2(cos(f * 2.4) * (5.0 if soba else 6.0), -boy * 0.34 + 3.0), sin(fa * 0.6) * 0.16, Vector2(boy * 0.72, boy * 1.25), Color(P.ATES.lerp(P.FENER, f * 0.2), 0.75))
+		if a["kalan"] < 20.0 and fmod(_zaman, 0.8) < 0.4:
+			c.koy(Atlas.HALKA, ap, 0.0, 44.0, Color(P.ATES, 0.5))
+	if _gorunur(h.telsiz) and dunya.faz == "yol" and fmod(_zaman, 1.0) < 0.5:
+		c.koy(Atlas.NOKTA, h.telsiz + Vector2(11, -19), 0.0, 24.0, Color(P.ALARM, 0.9))
+	for y in dunya.yerler:            # eşya halesi
+		if _gorunur(y["p"]):
+			var onemli: bool = y["tur"] == "pil" or y["tur"] == "silah"
+			c.koy(Atlas.PUF, y["p"], 0.0, 66.0 if onemli else 46.0, Color(P.FENER if onemli else P.KUM, (0.30 if onemli else 0.15) * (0.7 + 0.3 * sin(_zaman * 4.0 + y["p"].x * 0.1))))
+	for st in dunya.saatler:
+		for hk in 2:
+			var hr := fmod(_zaman * 1.6 + hk * 0.5, 1.0)
+			c.koy(Atlas.HALKA, st["p"], 0.0, 28.0 + hr * 110.0, Color(P.FENER, 0.55 * (1.0 - hr)))
+	for z in dunya.zombiler:
+		if z.donuk or not _gorunur(z.p):
+			continue
+		if z.ciglik > 0.0:               # bağırmaya hazırlanıyor: daralan halka
+			c.koy(Atlas.HALKA, z.p, 0.0, (z.r + 6.0 + 26.0 * (z.ciglik / S.CIGLIK_HAZIR)) * 2.4, Color(P.CIGIRTKAN, 0.9))
+		if z.tur == S.AYAZ:
+			c.koy(Atlas.PUF, z.p, 0.0, 74.0 + 5.0 * sin(_zaman * 3.0 + z.id), Color(P.AYAZ, 0.24))
+		if z.durum == 2:                 # kovalayan zombinin gözleri karanlıkta yanar
+			var yon := Vector2.from_angle(z.bakis)
+			var goz: Vector2 = z.p + yon * z.r * 0.52
+			var yan: Vector2 = yon.orthogonal() * z.r * 0.20
+			var renk: Color = Color(P.AYAZ, 0.8) if z.tur == S.AYAZ else (Color(P.ALARM, 1.0) if z.ofke > 0.0 else Color(1.0, 0.45, 0.20, 0.75))
+			c.koy(Atlas.NOKTA, goz + yan, 0.0, 9.0, renk)
+			c.koy(Atlas.NOKTA, goz - yan, 0.0, 9.0, renk)
+		if z.tur == S.YAGMACI and fmod(_zaman, 1.2) < 0.6:
+			c.koy(Atlas.NOKTA, z.p - Vector2.from_angle(z.bakis) * z.r * 0.85, 0.0, 26.0, Color(P.FENER, 0.8))
 	for iz in _izler:
 		var a2: float = 1.0 - iz["t"] / 0.09
 		var d: Vector2 = (iz["b"] as Vector2) - (iz["a"] as Vector2)
-		c.draw_line(iz["a"] + d * 0.15, iz["b"], Color(P.FENER, a2 * 0.55), 2.0)
-		c.draw_line(iz["a"] + d * 0.5, iz["b"], Color(1, 1, 1, a2 * 0.8), 1.0)
+		c.uzun(Atlas.NOKTA, iz["a"] + d * 0.58, d.angle(), Vector2(d.length() * 0.9, 9.0), Color(P.FENER, a2 * 0.8))
+		c.uzun(Atlas.DUZ, iz["a"] + d * 0.62, d.angle(), Vector2(d.length() * 0.7, 1.2), Color(1.0, 0.95, 0.8, a2 * 0.8))
 	for pc in _parcacik:
 		if pc["t"] < 0.0:
 			continue
 		var k2: float = 1.0 - pc["t"] / pc["omur"]
-		if pc.has("yay"):
-			c.draw_arc(pc["p"] - Vector2.from_angle(pc["yay"]) * 30.0, 30.0, pc["yay"] - 0.8, pc["yay"] + 0.8, 10, Color(P.KUM, k2 * 0.7), 3.0)
-		elif pc.has("halka"):    # dışa yayılan ince halka
-			c.draw_circle(pc["p"], pc["r"] * (1.0 - k2 * 0.8), Color(pc["renk"], k2 * 0.1))
-			c.draw_arc(pc["p"], pc["r"] * (1.0 - k2 * 0.8), 0, TAU, 40, Color(pc["renk"], k2 * 0.7), 3.0)
-		else:
-			c.draw_circle(pc["p"], pc["r"] * (0.5 + 0.5 * k2), Color(pc["renk"], k2))
-	# helikopter
+		if pc.has("kor"):
+			c.uzun(Atlas.NOKTA, pc["p"], (pc["v"] as Vector2).angle(), Vector2(7.0 + (pc["v"] as Vector2).length() * 0.09, 5.0), Color(pc["renk"], k2))
+		elif pc.has("namlu"):
+			c.koy(Atlas.YILDIZ, pc["p"] + Vector2.from_angle(pc["namlu"]) * pc["r"] * 0.32, pc["namlu"], pc["r"] * (0.8 + 0.4 * k2), Color(1.0, 0.86, 0.55, k2))
+			c.koy(Atlas.NOKTA, pc["p"], 0.0, pc["r"] * 2.2, Color(P.FENER, k2 * 0.6))
+		elif pc.has("halka"):
+			c.koy(Atlas.HALKA, pc["p"], 0.0, pc["r"] * (1.0 - k2 * 0.8) * 2.4, Color(pc["renk"], k2 * 0.8))
+		elif pc.has("yay"):
+			c.uzun(Atlas.HALKA, pc["p"] - Vector2.from_angle(pc["yay"]) * 22.0, pc["yay"], Vector2(62, 78), Color(P.KUM, k2 * 0.22))
 	if dunya.faz == "inis":
-		var hp: Vector2 = h.tahliye
-		c.draw_circle(hp, S.PIST_R, Color(P.KUM, 0.08))
-		c.draw_arc(hp, S.PIST_R, 0, TAU, 48, Color(P.KUM, 0.5), 2.0)
-	c.bas(_varlik)
+		c.koy(Atlas.HALKA, h.tahliye, 0.0, S.PIST_R * 2.4, Color(P.KUM, 0.45 + 0.2 * sin(_zaman * 5.0)))
+	c.bas(_parilti, doku)
 
 func _esya_ciz(c, p: Vector2, tur: String, n: int) -> void:
-	var nab := 0.5 + 0.5 * sin(_zaman * 4.0 + p.x * 0.1)
-	c.draw_circle(p, 13.0, Color(P.KUM, 0.06 + 0.06 * nab))
-	c.draw_circle(p + Vector2(1, 3), 8.0, Color(0, 0, 0, 0.3))
-	match tur:
-		"tabanca":
-			c.draw_rect(Rect2(p - Vector2(7, 5), Vector2(14, 10)), Color("#4b5440"))
-			c.draw_rect(Rect2(p - Vector2(7, 5), Vector2(14, 3)), Color("#606b52"))
-		"fisek":
-			for i in 3:
-				c.draw_rect(Rect2(p + Vector2(-7 + i * 5, -5), Vector2(4, 10)), Color("#b0703a"))
-				c.draw_rect(Rect2(p + Vector2(-7 + i * 5, 2), Vector2(4, 3)), P.FENER.darkened(0.2))
-		"tufek":
-			c.draw_rect(Rect2(p - Vector2(5, 8), Vector2(10, 16)), Color("#3d4636"))
-			c.draw_rect(Rect2(p - Vector2(3, 10), Vector2(6, 4)), P.FENER.darkened(0.3))
-		"ok":
-			for i in mini(n, 3):
-				var kay := Vector2(-3 + i * 4, i * 2)
-				c.draw_line(p + kay + Vector2(-8, 6), p + kay + Vector2(7, -7), Color("#9a8261"), 2.0)
-				c.draw_line(p + kay + Vector2(-8, 6), p + kay + Vector2(-5, 3), P.KUM, 3.0)
-		"sargi":
-			c.draw_circle(p, 6.0, P.KUM)
-			c.draw_circle(p, 2.5, P.KUM.darkened(0.3))
-		"parca":
-			for i in 6:
-				c.draw_line(p, p + Vector2.from_angle(i * TAU / 6.0) * 7.0, P.SOLUK, 3.0)
-			c.draw_circle(p, 4.0, P.SOLUK.darkened(0.2))
-		"pil":
-			c.draw_circle(p, 16.0, Color(P.FENER, 0.08 + 0.1 * nab))
-			c.draw_rect(Rect2(p - Vector2(6, 9), Vector2(12, 18)), Color("#2b2f33"))
-			c.draw_rect(Rect2(p - Vector2(6, 9), Vector2(12, 6)), P.FENER.darkened(0.1))
-			c.draw_rect(Rect2(p - Vector2(2, 11), Vector2(4, 2)), P.SOLUK)
-		"saat":
-			_saat_ciz(c, p)
-		"tahta":
-			c.draw_line(p + Vector2(-9, -3), p + Vector2(9, -5), Color("#7d6a52"), 4.0)
-			c.draw_line(p + Vector2(-9, 4), p + Vector2(9, 2), Color("#6b5a45"), 4.0)
-		"silah":
-			var uz := 26.0 if n == 3 else 22.0
-			c.draw_circle(p, 16.0, Color(P.FENER, 0.08 + 0.1 * nab))
-			if n == S.YAY:
-				_yay_ciz(c, p, Vector2.RIGHT, true)
-				return
-			c.draw_line(p - Vector2(uz * 0.5, 0), p + Vector2(uz * 0.5, 0), Color("#2b2f33"), 5.0)
-			c.draw_line(p - Vector2(uz * 0.5, 0), p - Vector2(uz * 0.2, 0), Color("#5a4632"), 6.0)
-			c.draw_line(p - Vector2(uz * 0.5, -2), p + Vector2(uz * 0.5, -2), Color(P.SOLUK, 0.6), 1.0)
-
-func _yay_ciz(c, p: Vector2, yon: Vector2, dolu: bool) -> void:
-	var yan := yon.orthogonal()
-	var uc := p + yon * 8.0
-	c.draw_line(p - yon * 9.0, p + yon * 12.0, Color("#5a4632"), 4.0)
-	c.draw_polyline([uc + yan * 13.0 - yon * 7.0, uc + yan * 6.0, uc - yan * 6.0, uc - yan * 13.0 - yon * 7.0], Color("#7d6a52"), 3.0)
-	var kiris := p - yon * 5.0 if dolu else p + yon * 1.0
-	c.draw_polyline([uc + yan * 13.0 - yon * 7.0, kiris, uc - yan * 13.0 - yon * 7.0], Color(P.KUM, 0.8), 1.0)
-	if dolu:
-		c.draw_line(kiris, p + yon * 16.0, P.KUM, 1.6)
-
-func _saat_ciz(c, p: Vector2) -> void:
-	for s in [-1.0, 1.0]:
-		c.draw_circle(p + Vector2(s * 5.0, -7.0), 3.5, P.FENER.darkened(0.25))
-	c.draw_circle(p, 8.0, P.FENER.darkened(0.45))
-	c.draw_circle(p, 6.0, P.KUM)
-	c.draw_line(p, p + Vector2(0, -4.5), P.GECE_0, 1.5)
-	c.draw_line(p, p + Vector2(3.0, 1.5), P.GECE_0, 1.5)
+	c.koy(Atlas.PUF, p + Vector2(2, 4), 0.0, 34.0, GOLGE)
+	if tur == "silah":
+		c.koy(Atlas.SILAH + (5 if n == S.YAY else n), p - Vector2(7, 0), 0.0, 66.0, Color.WHITE)
+	else:
+		c.koy(Atlas.esya(tur), p, 0.0, 36.0 if tur == "tahta" else 31.0, Color.WHITE)
 
 func _zombi_ciz(c, z) -> void:
-	var r: float = z.r
-	var yon := Vector2.RIGHT
+	var yon := Vector2.ZERO
 	var o = dunya._en_yakin_oyuncu(z.p)
 	if z.durum == 2 and o != null:
-		yon = (o.p - z.p).normalized()
+		yon = o.p - z.p
+	elif z.durum == 1:
+		yon = z.hedef - z.p
 	elif z.gez != Vector2.ZERO:
 		yon = z.gez
-	var sal := sin(z.adim * 0.12) * 0.35
-	var cilt: Color = [P.ZOMBI_CILT, P.KOSUCU_CILT, P.IRI_CILT, P.YAGMACI_CILT, P.CIGIRTKAN, P.AYAZ][z.tur]
-	if z.tur == S.YAGMACI:
-		# sırt çantası ve içindeki pilin ışığı
-		var arka: Vector2 = z.p - yon * r * 0.7
-		c.draw_rect(Rect2(arka - Vector2(8, 8), Vector2(16, 16)), Color("#3d3428"))
-		c.draw_circle(arka, 3.0, P.FENER if fmod(_zaman, 1.2) < 0.6 else P.FENER.darkened(0.5))
-	c.draw_circle(z.p + Vector2(2, 4), r * 1.05, Color(0, 0, 0, 0.35))
-	if z.tur == S.AYAZ:              # sırtından buz dikenleri çıkar, çevresi soğuk ışır
-		c.draw_circle(z.p, r + 9.0, Color(P.AYAZ, 0.10 + 0.05 * sin(_zaman * 3.0 + z.id)))
-		for k in 7:
-			var by: Vector2 = (-yon).rotated((k - 3) * 0.42)
-			var bo: Vector2 = by.orthogonal() * 3.0
-			c.draw_colored_polygon([z.p + by * r * 0.8 + bo, z.p + by * (r + 7.0 + 3.0 * (k % 2)), z.p + by * r * 0.8 - bo], Color(P.AYAZ, 0.85))
-	if z.ciglik > 0.0:               # bağırmaya hazırlanıyor: daralan halka
-		var ho: float = z.ciglik / S.CIGLIK_HAZIR
-		c.draw_arc(z.p, r + 6.0 + 26.0 * ho, 0, TAU, 32, Color(P.CIGIRTKAN, 0.9), 2.5)
-	elif z.ofke > 0.0:
-		c.draw_arc(z.p, r + 3.0, 0, TAU, 16, Color(P.ALARM, 0.6), 1.5)
-	# kollar (öne uzanır)
-	var yan := yon.orthogonal()
-	var kol := r * (1.25 if z.tur == 1 else 1.0)
-	for s in [-1.0, 1.0]:
-		var omuz: Vector2 = z.p + yan * s * r * 0.75
-		var el: Vector2 = omuz + yon.rotated(s * sal * 0.5) * kol + yan * s * 2.0
-		c.draw_line(omuz, el, P.ZOMBI, 5.0 if z.tur != 2 else 8.0)
-		c.draw_circle(el, 3.0 if z.tur != 2 else 4.5, cilt.darkened(0.25))
-	c.draw_circle(z.p, r, P.ZOMBI)
-	c.draw_arc(z.p, r - 1.0, yon.angle() - 1.2, yon.angle() + 1.2, 10, Color(cilt, 0.35), 2.0)
-	c.draw_circle(z.p + yon * r * 0.35, r * 0.52, cilt)
-	c.draw_circle(z.p + yon * r * 0.45 + yan * r * 0.12, r * (0.12 if z.tur != S.CIGIRTKAN else 0.3), Color(0, 0, 0, 0.6))
-	if z.donuk:
-		# buz kabuğu: çözülürken çatlaklar büyür, kabuk titrer
+	if yon != Vector2.ZERO and not z.donuk:
+		z.bakis = lerp_angle(z.bakis, yon.angle(), 0.16)
+	c.koy(Atlas.PUF, z.p + Vector2(3, 5), 0.0, z.r * 3.9, GOLGE)
+	c.koy(Atlas.zombi(z.tur, z.id, z.adim), z.p, z.bakis + sin(z.adim * 0.09) * 0.07, Atlas.BIRIM, Color.WHITE)
+	if z.donuk:            # buz kabuğu: çözülürken titrer ve saydamlaşır
 		var tit: Vector2 = Vector2(sin(_zaman * 50.0), 0) * z.coz * 1.6
-		c.draw_circle(z.p + tit, r + 4.0, Color(P.AYAZ, 0.42 - 0.18 * z.coz))
-		c.draw_arc(z.p + tit, r + 4.0, 0, TAU, 9, Color(1, 1, 1, 0.75), 1.6)
-		c.draw_line(z.p + tit + Vector2(-r * 0.6, -r * 0.5), z.p + tit + Vector2(-r * 0.1, -r * 0.9), Color(1, 1, 1, 0.8), 2.0)
-		for ck in 5:
-			var cy := Vector2.from_angle(z.id + ck * 1.26)
-			c.draw_line(z.p + cy * 3.0, z.p + cy.rotated(0.3) * (r + 3.0) * z.coz, Color(P.GECE_2, 0.9), 1.6)
+		c.koy(Atlas.BUZ, z.p + tit, float(z.id), (z.r + 6.0) * 2.35, Color(1, 1, 1, 1.0 - 0.55 * z.coz))
 	if z.parlama > 0.0:
-		c.draw_circle(z.p, r + 1.0, Color(1, 1, 1, z.parlama * 5.0))
+		c.koy(Atlas.DAMLA, z.p, 0.0, z.r * 2.5, Color(1, 1, 1, minf(z.parlama * 5.0, 0.8)))
 
 func _oyuncu_ciz(c, o) -> void:
-	var renk: Color = P.KUM if o.no == 1 else P.BUZ
 	var r := S.OYUNCU_R
-	c.draw_circle(o.p + Vector2(2, 4), r * 1.1, Color(0, 0, 0, 0.4))
+	var kar := 0
+	for i in S.KARAKTERLER.size():
+		if S.KARAKTERLER[i]["id"] == o.karakter:
+			kar = i
+	var hucre: int = Atlas.OYUNCU + ((o.no - 1) * 4 + kar) * Atlas.KARE
+	c.koy(Atlas.PUF, o.p + Vector2(3, 5), 0.0, r * 4.2, GOLGE)
 	if o.dustu:
-		c.draw_set_transform(o.p, o.yon.angle(), Vector2(1.4, 0.8))
-		c.draw_circle(Vector2.ZERO, r, renk.darkened(0.35))
-		c.draw_set_transform(Vector2.ZERO)
-		var oran: float = o.kanama / S.DUSME_SURE
-		c.draw_arc(o.p, r + 8.0, -PI * 0.5, -PI * 0.5 + TAU * oran, 32, P.ALARM, 3.0)
+		c.koy(Atlas.KAN + 1, o.p, 1.0, 54.0, Color.WHITE)
+		c.koy(hucre + 1, o.p, o.yon.angle() + 0.6, Atlas.BIRIM, Color(0.62, 0.60, 0.62))
 		return
 	var yon: Vector2 = o.yon
 	var yan := yon.orthogonal()
-	# silah
-	var uz: float = [10.0, 18.0, 24.0, 28.0, 20.0][o.silah]
-	var el: Vector2 = o.p + yon * 8.0 + yan * 4.0
+	var aci := yon.angle()
+	var el: Vector2 = o.p + yon * r * 1.0 + yan * r * 0.30
 	if o.silah == 0:
 		var sal: float = 0.0 if o.bekleme <= 0.0 else (o.bekleme / 0.42) * 1.6 - 0.8
-		c.draw_line(el, el + yon.rotated(-sal) * 22.0, Color("#545b62"), 4.0)
+		c.koy(Atlas.SILAH, el, aci - sal, 58.0, Color.WHITE)
 	elif o.silah == S.YAY:
-		_yay_ciz(c, el + yon * 6.0, yon, o.sarjor[S.YAY] > 0)
+		c.koy(Atlas.SILAH + (5 if o.sarjor[S.YAY] > 0 else 4), el, aci, 58.0, Color.WHITE)
 	else:
-		c.draw_line(el - yon * 4.0, el + yon * uz, Color("#1b1f23"), 5.0 if o.silah != 1 else 4.0)
-		c.draw_line(el - yon * 4.0, el + yon * uz, Color(P.SOLUK, 0.5), 1.0)
-	c.draw_circle(o.p, r, renk.darkened(0.5))
-	c.draw_arc(o.p, r - 1.0, yon.angle() - 1.6, yon.angle() + 1.6, 12, renk.darkened(0.2), 3.0)
-	c.draw_circle(o.p - yon * 1.5, r * 0.55, Color("#2a221c") if o.no == 1 else Color("#1d2630"))
+		c.koy(Atlas.SILAH + o.silah, el - yon * 3.5 * clampf(o.bekleme * 6.0, 0.0, 1.0), aci, 58.0, Color.WHITE)
+	c.koy(hucre + (int(o.mesafe * 0.10) % Atlas.KARE), o.p, aci, Atlas.BIRIM, Color.WHITE)
 	if o.son_hasar < 0.15:
-		c.draw_circle(o.p, r + 1.0, Color(P.ALARM, 0.6))
+		c.koy(Atlas.DAMLA, o.p, 0.0, r * 2.6, Color(P.ALARM, 0.55))
 
 ## Duvarların üstü ve ön yüzü varlıkların üstüne çizilmez; etkileşim halkası, yön okları burada.
 func _ustu_ciz(kim: Node2D) -> void:
 	if kim != _ust:
 		return
 	for o in dunya.oyuncular:
+		if o.dustu and not o.olu:
+			_ust.draw_arc(o.p, S.OYUNCU_R + 10.0, -PI * 0.5, -PI * 0.5 + TAU * o.kanama / S.DUSME_SURE, 32, P.ALARM, 3.0)
 		if o.etk_sure > 0.0 and o.ayakta():
 			var h: Dictionary = dunya.etkilesim_hedefi(o)
 			if not h.is_empty() and h["sure"] > 0.0:
@@ -750,114 +732,3 @@ func _ustu_ciz(kim: Node2D) -> void:
 		if o.sargi_sure > 0.0:
 			var oran2: float = 1.0 - o.sargi_sure / S.SARGI_SURE
 			_ust.draw_arc(o.p + Vector2(0, -26), 9.0, -PI * 0.5, -PI * 0.5 + TAU * oran2, 24, P.BUZ, 3.0)
-
-# ------------------------------------------------------------------ zemin
-
-class Zemin extends Node2D:
-	var h
-
-	func _ready() -> void:
-		queue_redraw()
-
-	func _hs(x: int, y: int) -> float:
-		var v := sin(x * 127.1 + y * 311.7) * 43758.5453
-		return v - floor(v)
-
-	func _draw() -> void:
-		var T := S.T
-		draw_rect(Rect2(-2000, -2000, S.W * T + 4000, S.H * T + 4000), P.GECE_0)
-		for y in S.H:
-			for x in S.W:
-				var tt: int = h.t(x, y)
-				var r := Rect2(x * T, y * T, T, T)
-				var q := _hs(x, y)
-				match tt:
-					S.ASFALT, S.ARABA:
-						draw_rect(r, P.GECE_2.lightened(q * 0.04))
-						if q > 0.86:
-							draw_line(r.position + Vector2(q * 20, 6), r.position + Vector2(q * 20 + 9, 14), P.GECE_1, 1.0)
-					S.KALDIRIM:
-						draw_rect(r, P.GECE_3.lightened(q * 0.03))
-						draw_rect(r, P.GECE_2.lightened(0.02), false, 1.0)
-					S.IC, S.KAPI:
-						draw_rect(r, P.IC_ZEMIN.lightened(q * 0.03))
-						for k in 4:
-							draw_line(r.position + Vector2(0, k * 8), r.position + Vector2(T, k * 8), P.IC_CIZGI, 1.0)
-					S.CIM, S.AGAC:
-						draw_rect(r, P.CIM.lightened(q * 0.04))
-					S.PIST:
-						draw_rect(r, P.PIST)
-					S.DUVAR:
-						draw_rect(r, P.GECE_1)
-		# sokak şeritleri: uzun asfalt koşularının ortası
-		for y in S.H:
-			for x in S.W:
-				if h.t(x, y) == S.ASFALT and h.t(x, y - 2) == S.KALDIRIM and h.t(x, y + 2) == S.KALDIRIM and x % 2 == 0:
-					draw_rect(Rect2(x * T + 4, y * T + T * 0.5 - 1, 14, 2), Color(P.SOLUK, 0.18))
-				if h.t(x, y) == S.ASFALT and h.t(x - 2, y) == S.KALDIRIM and h.t(x + 2, y) == S.KALDIRIM and y % 2 == 0:
-					draw_rect(Rect2(x * T + T * 0.5 - 1, y * T + 4, 2, 14), Color(P.SOLUK, 0.18))
-		# kapı eşikleri
-		for y in S.H:
-			for x in S.W:
-				if h.t(x, y) == S.KAPI:
-					var dikey: bool = S.kati(h.t(x, y - 1))
-					var r2 := Rect2(x * T, y * T, T, T)
-					if dikey:
-						draw_rect(Rect2(r2.position + Vector2(0, 2), Vector2(4, T - 4)), P.GECE_4)
-						draw_rect(Rect2(r2.position + Vector2(T - 4, 2), Vector2(4, T - 4)), P.GECE_4)
-					else:
-						draw_rect(Rect2(r2.position + Vector2(2, 0), Vector2(T - 4, 4)), P.GECE_4)
-						draw_rect(Rect2(r2.position + Vector2(2, T - 4), Vector2(T - 4, 4)), P.GECE_4)
-		# arabalar
-		var renkler := [P.ARABA, Color("#33292d"), Color("#29342d"), Color("#36322a")]
-		for y in S.H:
-			for x in S.W:
-				if h.t(x, y) != S.ARABA:
-					continue
-				var yatay: bool = h.t(x + 1, y) == S.ARABA and h.t(x - 1, y) != S.ARABA
-				var dikey2: bool = h.t(x, y + 1) == S.ARABA and h.t(x, y - 1) != S.ARABA
-				if not yatay and not dikey2:
-					continue
-				var rr := Rect2(x * T + 3, y * T + 5, T * 2 - 6, T - 10) if yatay else Rect2(x * T + 5, y * T + 3, T - 10, T * 2 - 6)
-				var rk: Color = renkler[int(_hs(x, y) * 4.0) % 4]
-				draw_rect(Rect2(rr.position + Vector2(3, 4), rr.size), Color(0, 0, 0, 0.4))
-				draw_rect(rr, rk)
-				var cam := rr.grow(-4)
-				if yatay:
-					draw_rect(Rect2(cam.position.x + cam.size.x * 0.22, cam.position.y, cam.size.x * 0.5, cam.size.y), P.ARABA_CAM.darkened(0.2))
-					draw_rect(Rect2(cam.position.x + cam.size.x * 0.32, cam.position.y + 1, cam.size.x * 0.3, cam.size.y - 2), rk.lightened(0.08))
-				else:
-					draw_rect(Rect2(cam.position.x, cam.position.y + cam.size.y * 0.22, cam.size.x, cam.size.y * 0.5), P.ARABA_CAM.darkened(0.2))
-					draw_rect(Rect2(cam.position.x + 1, cam.position.y + cam.size.y * 0.32, cam.size.x - 2, cam.size.y * 0.3), rk.lightened(0.08))
-				draw_rect(rr, rk.lightened(0.12), false, 1.0)
-		# ağaçlar
-		for y in S.H:
-			for x in S.W:
-				if h.t(x, y) == S.AGAC:
-					var m := Vector2((x + 0.5) * T, (y + 0.5) * T)
-					var rr2 := 17.0 + _hs(x, y) * 5.0
-					draw_circle(m + Vector2(4, 6), rr2, Color(0, 0, 0, 0.35))
-					draw_circle(m, rr2, P.AGAC)
-					draw_circle(m + Vector2(-3, -3), rr2 * 0.7, P.AGAC_IC)
-					draw_circle(m + Vector2(-5, -6), rr2 * 0.35, P.AGAC_IC.lightened(0.06))
-		# pist işareti
-		var tp: Vector2 = h.tahliye
-		draw_arc(tp, 62.0, 0, TAU, 48, Color(P.SOLUK, 0.5), 3.0)
-		draw_rect(Rect2(tp + Vector2(-22, -26), Vector2(8, 52)), Color(P.SOLUK, 0.5))
-		draw_rect(Rect2(tp + Vector2(14, -26), Vector2(8, 52)), Color(P.SOLUK, 0.5))
-		draw_rect(Rect2(tp + Vector2(-14, -4), Vector2(28, 8)), Color(P.SOLUK, 0.5))
-		# duvarların ön yüzü (aşağı bakan yüz) ve üst kenar ışığı: yükseklik hissi
-		for y in S.H:
-			for x in S.W:
-				if h.t(x, y) != S.DUVAR:
-					continue
-				var r3 := Rect2(x * T, y * T, T, T)
-				if h.t(x, y + 1) != S.DUVAR:
-					draw_rect(Rect2(r3.position.x, r3.end.y - 9, T, 9), Color("#1a2430"))
-					draw_rect(Rect2(r3.position.x, r3.end.y, T, 4), Color(0, 0, 0, 0.35))
-				if h.t(x, y - 1) != S.DUVAR:
-					draw_rect(Rect2(r3.position, Vector2(T, 2)), P.GECE_4)
-				if h.t(x - 1, y) != S.DUVAR:
-					draw_rect(Rect2(r3.position, Vector2(2, T)), P.GECE_4.darkened(0.3))
-				if h.t(x + 1, y) != S.DUVAR:
-					draw_rect(Rect2(r3.position + Vector2(T - 2, 0), Vector2(2, T)), P.GECE_4.darkened(0.3))

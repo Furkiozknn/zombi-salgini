@@ -71,6 +71,7 @@ const AYAZ := 5                  # ölünce soğuk patlar: yakındaki oyuncu ü�
 const AYAZ_R := 105.0
 const AYAZ_ISI := 28.0
 const YAGMACI := 3               # pili senden önce bulmuş, sırtında taşıyan zombi
+const UZAK := 1000.0             # bundan uzaktaki zombi ekranda değildir: dört adımda bir hesaplanır
 const KOKU := 150.0              # bu yakınlıkta zombi oyuncuyu görmeden fark eder
 const GORUS := 430.0             # görüş hattı varsa fark etme mesafesi
 const VURUS_MENZIL := 10.0       # zombi yarıçapı + oyuncu yarıçapı + bu

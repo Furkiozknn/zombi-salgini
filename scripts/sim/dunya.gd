@@ -72,6 +72,9 @@ class Zombi:
 	var ciglik := 0.0             # çığırtkan bağırmaya hazırlanıyor (kalan süre)
 	var ciglik_bekle := 0.0
 	var ofke := 0.0               # çığlık duydu: bir süre hızlı
+	var bakis := 0.0              # yalnız görüntü: yumuşayan dönüş açısı
+	var uzak := false             # ekrandan uzakta: seyrek hesaplanır
+	var bek_dt := 0.0             # uzaktayken biriken süre
 
 var harita: Harita
 var tohum := 0
@@ -106,6 +109,7 @@ var _nufus_sayac := 10.0
 var _final_dalga := 0.0
 var _rng := RandomNumberGenerator.new()
 var _zid := 0
+var _adim_no := 0
 var _izgara := {}
 var kartlar := {}                # ekibin seçtiği kartlar
 var kart_hak := 0                # seçilmeyi bekleyen kart sayısı (telsiz pili başına bir)
@@ -322,8 +326,13 @@ func adim(dt: float, komutlar: Array) -> void:
 		_akis_sayac = 0.3
 		_akis_hesapla()
 	_izgara_kur()
+	_adim_no += 1
 	for z: Zombi in zombiler.duplicate():
-		_zombi_adim(z, dt)
+		z.bek_dt += dt
+		if z.uzak and (_adim_no + z.id) % 4 != 0 and z.bek_dt < 0.1:
+			continue                 # uzaktaki zombi dört adımda bir, birikmiş süreyle yürür
+		_zombi_adim(z, z.bek_dt)
+		z.bek_dt = 0.0
 	_esya_topla()
 	_atesler_adim(dt)
 	_saatler_adim(dt)
@@ -1108,6 +1117,7 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 	if _buz_adim(z, dt):
 		return
 	var o := _en_yakin_oyuncu(z.p)
+	z.uzak = o != null and o.p.distance_squared_to(z.p) > S.UZAK * S.UZAK
 	# algı (seyrek)
 	z.algi -= dt
 	if z.algi <= 0.0:

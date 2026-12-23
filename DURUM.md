@@ -92,3 +92,12 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.7.1 (23.12.2026)
 - Tek kişide ok tuşları da yürütür.
+
+## Görünüm mimarisi (v0.8.0)
+- `scripts/oyun/zemin.gd`: harita 512 piksellik parçalar hâlinde, yaklaşıldıkça bir kez pişirilir (`iste`). Tek seferde pişirmek tablette WebGL bağlamını düşürüyordu. Sokak lambası ve güvenli ev ışığı zemine işlenir (`isiklar`), gerçek ışıkları yalnız resimleri aydınlatır.
+- `scripts/oyun/atlas.gd`: zombi, oyuncu, eşya ve parıltı resimleri açılışta tek dokuya çizilir; sahne tek çağrıda basar.
+- Uzak zombiler dört adımda bir ilerletilir (`Zombi.uzak`). Tablet (Galaxy Tab A7) oyun içi: 20'den 35 kare/sn'ye. Fener gölgesi düşük kademede yumuşatılmaz (`sahne.kalite`).
+- Karşılaştırma görüntüsü: `-- --oto=vitrin --etiket=X` (araclar/ekran, sabit tohum).
+
+## v0.8.0 (23.12.2026)
+- Yeni görünüm: dokulu sokaklar, tuğla duvarlar, ay ışığı gölgeleri, yeniden çizilmiş zombiler ve oyuncular, ayak izi, duman, ateş parıltısı ve derinlikli kar. Telefon ve tablette belirgin biçimde daha akıcı.

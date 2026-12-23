@@ -82,6 +82,7 @@ func _ready() -> void:
 	ortak.kaynak = ["Abstraction · FREE Music Loop Bundle · tallbeard.itch.io · CC0", "PhlegmLee · Horror Sound Pack · phlegmlee.itch.io · CC0"]
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
 	ortak.paylas = _paylas_metni
+	ortak.kalite = sahne.kalite
 	ortak.kose = Vector2(1, 1)
 	add_child(ortak)
 	for a in OS.get_cmdline_user_args():
@@ -478,7 +479,8 @@ func _process(delta: float) -> void:
 	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN and not dokun.aktif else Vector2(-1, -1)
 	var adim_sayisi := 0
 	while _birikim >= ADIM and adim_sayisi < 4:
-		_birikim -= ADIM
+		var sure := minf(_birikim, ADIM * 2.0)      # yavaş aygıtta iki kısa adım yerine bir uzun adım
+		_birikim -= sure
 		adim_sayisi += 1
 		var ks := []
 		for i in dunya.oyuncular.size():
@@ -486,7 +488,7 @@ func _process(delta: float) -> void:
 				ks.append(bot_komutlari[i])
 			else:
 				ks.append(girdiler[i].komut(dunya.oyuncular[i], dunya))
-		dunya.adim(ADIM, ks)
+		dunya.adim(sure, ks)
 		_olaylar()
 		if dunya.kart_hak > 0 and dunya.faz != "bitti" and profil_mod == "" and oto_mod == "":
 			_kart()

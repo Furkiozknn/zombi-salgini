@@ -17,12 +17,36 @@ var _hasar := [0.0, 0.0]
 var _zaman := 0.0
 var dokunmatik := false           # ekran tuşları açık
 var nisangah := Vector2(-1, -1)
-var _kar: Array = []             # ekran uzayında kar taneleri [konum, hız, boy]
+var _kar: ArrayMesh               # kar tanesi döşemesi: bir kez kurulur, kaydırılarak çizilir
+var _kar_yer := Vector2.ZERO
+var _hava: Control                # kar, tipi perdesi, kenar karartısı: göstergenin altında, her karede
+var _nisan: Control               # nişangâh: her karede
+var _sayac := 0
+var _kutu: StyleBoxFlat
 var _tipi_g := 0.0               # tipi yoğunluğu (yumuşak geçiş)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hava = _kat(_hava_ciz)
+	_hava.show_behind_parent = true
+	_nisan = _kat(_nisan_ciz)
+	_kutu = StyleBoxFlat.new()
+	_kutu.bg_color = P.PANEL
+	_kutu.border_color = Color(P.PANEL_KENAR, 0.75)
+	_kutu.set_border_width_all(1)
+	_kutu.set_corner_radius_all(7)
+	_kutu.shadow_color = Color(0, 0, 0, 0.35)
+	_kutu.shadow_size = 5
+	_kutu.shadow_offset = Vector2(0, 2)
+
+func _kat(ciz: Callable) -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(ciz)
+	add_child(c)
+	return c
 
 func bildir(m: String, renk := P.KUM) -> void:
 	_bildirim.append({"m": m, "t": 0.0, "renk": renk})
@@ -109,24 +133,79 @@ func _process(delta: float) -> void:
 			_bildirim.remove_at(i2)
 		else:
 			i2 += 1
-	queue_redraw()
+	_hava.queue_redraw()
+	_nisan.queue_redraw()
+	_sayac += 1
+	if _sayac % 3 == 0 or _hasar[0] + _hasar[1] > 0.0:      # yazılar pahalı: saniyede 20 kez yeter
+		queue_redraw()
+
+const KAR_BOY := Vector2(900.0, 720.0)
 
 func _kar_adim(delta: float) -> void:
-	if _kar.is_empty():
-		for i in 260:
-			_kar.append([Vector2(randf() * 1920.0, randf() * 1080.0), randf_range(0.6, 1.4), randf_range(1.0, 2.6)])
+	if _kar == null:
+		var k := Kayit.new()
+		var g := RandomNumberGenerator.new()
+		g.seed = 8
+		for i in 34:
+			var r := g.randf_range(0.9, 2.1)
+			var p := Vector2(g.randf() * KAR_BOY.x, g.randf() * KAR_BOY.y)
+			k.draw_circle(p, r * 1.9, Color(0.85, 0.92, 1.0, 0.16))
+			k.draw_circle(p, r, Color(0.92, 0.96, 1.0, 0.55))
+		_kar = k.ag()
 	var hedef := 0.0
 	if dunya != null:
 		hedef = 1.0 if dunya.tipi > 0.0 else 0.0
 	_tipi_g = move_toward(_tipi_g, hedef, delta * 0.4)
-	var ruzgar := Vector2(-40.0 - 520.0 * _tipi_g, 55.0 + 140.0 * _tipi_g)
+	_kar_yer += Vector2(-40.0 - 520.0 * _tipi_g, 55.0 + 140.0 * _tipi_g) * delta
+
+## Kar üç derinlikte: yakındaki iri ve hızlı. Kamera yürüyünce taneler de geride kalır.
+func _hava_ciz() -> void:
+	if dunya == null:
+		return
 	var ek := size
-	for k in _kar:
-		k[0] += ruzgar * k[1] * delta
-		if k[0].y > ek.y + 4.0:
-			k[0] = Vector2(randf() * (ek.x + 400.0), -4.0)
-		if k[0].x < -4.0:
-			k[0] = Vector2(ek.x + randf() * 40.0, randf() * ek.y)
+	if _tipi_g > 0.01:
+		_hava.draw_rect(Rect2(Vector2.ZERO, ek), Color(P.AYAZ, 0.16 * _tipi_g))
+	var kam: Vector2 = sahne.kamera.get_screen_center_position() if sahne != null and sahne.kamera != null else Vector2.ZERO
+	for i in 3 + int(ceil(_tipi_g * 3.0)):
+		var olcek: float = [0.8, 1.15, 1.7, 0.95, 1.35, 2.0][i]
+		var boy := KAR_BOY * olcek
+		var o: Vector2 = (_kar_yer * [0.8, 1.1, 1.6, 1.3, 1.9, 2.4][i] - kam * [0.75, 1.0, 1.25, 0.9, 1.1, 1.3][i] + Vector2(311, 173) * i).posmodv(boy) - boy
+		var a: float = [0.55, 0.8, 0.5, 1.0, 1.0, 0.8][i]
+		var egim := Transform2D(0.0, Vector2(olcek * (1.0 + 0.9 * _tipi_g), olcek), 0.0, Vector2.ZERO) if _tipi_g > 0.0 else Transform2D(0.0, Vector2(olcek, olcek), 0.0, Vector2.ZERO)
+		boy.x *= 1.0 + 0.9 * _tipi_g
+		var y: float = o.y
+		while y < ek.y:
+			var x: float = o.x
+			while x < ek.x:
+				_hava.draw_mesh(_kar, null, Transform2D(egim.x, egim.y, Vector2(x, y)), Color(1, 1, 1, a))
+				x += boy.x
+			y += boy.y
+	# köşelere doğru kararan kenar
+	var u := PackedVector2Array()
+	var r := PackedColorArray()
+	var ic := Rect2(ek * 0.24, ek * 0.52)
+	var kn := [Vector2.ZERO, Vector2(ek.x * 0.5, 0), Vector2(ek.x, 0), Vector2(ek.x, ek.y * 0.5), ek, Vector2(ek.x * 0.5, ek.y), Vector2(0, ek.y), Vector2(0, ek.y * 0.5)]
+	var kc := [Color(0.0, 0.01, 0.03, 0.62), Color(0.0, 0.01, 0.03, 0.30)]
+	for i in 8:
+		var a0: Vector2 = kn[i]
+		var a1: Vector2 = kn[(i + 1) % 8]
+		var b0 := ek * 0.5 + (a0 - ek * 0.5) * (0.62 if i % 2 == 0 else 0.60)
+		var b1 := ek * 0.5 + (a1 - ek * 0.5) * (0.60 if i % 2 == 0 else 0.62)
+		var bos := Color(0.0, 0.01, 0.03, 0.0)
+		u.append_array([a0, a1, b1, a0, b1, b0])
+		r.append_array([kc[i % 2], kc[(i + 1) % 2], bos, kc[i % 2], bos, bos])
+	RenderingServer.canvas_item_add_triangle_array(_hava.get_canvas_item(), PackedInt32Array(), u, r)
+
+func _nisan_ciz() -> void:
+	if dunya == null or nisangah.x < 0.0 or not dunya.oyuncular[0].ayakta():
+		return
+	var o0 = dunya.oyuncular[0]
+	var acik: float = 8.0 + (S.SILAHLAR[o0.silah]["dagilim"] + o0.bloom) * 60.0
+	for k in 4:
+		var y := Vector2.from_angle(k * PI * 0.5 + PI * 0.25)
+		_nisan.draw_line(nisangah + y * acik, nisangah + y * (acik + 7.0), Color(0, 0, 0, 0.6), 4.0)
+		_nisan.draw_line(nisangah + y * acik, nisangah + y * (acik + 7.0), P.KUM, 2.0)
+	_nisan.draw_circle(nisangah, 1.6, P.KUM)
 
 func _ekran(p: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * p
@@ -137,23 +216,12 @@ func _yaz(m: String, p: Vector2, boy: int, renk: Color, hiza := HORIZONTAL_ALIGN
 	draw_string(yazi, p, m, hiza, gen, boy, renk)
 
 func _panel(r: Rect2) -> void:
-	draw_rect(Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.3))
-	draw_rect(r, P.PANEL)
-	draw_rect(r, Color(P.PANEL_KENAR, 0.6), false, 1.0)
+	draw_style_box(_kutu, r)
 
 func _draw() -> void:
 	if dunya == null:
 		return
 	var ek := size
-	# kar: hafif sürekli, tipide yoğun ve beyaz perde
-	if _tipi_g > 0.01:
-		draw_rect(Rect2(Vector2.ZERO, ek), Color(P.AYAZ, 0.18 * _tipi_g))
-	var gorunen := int(70 + 190 * _tipi_g)
-	var kar := Kayit.new()              # taneler tek çizimde
-	for i in mini(gorunen, _kar.size()):
-		var k: Array = _kar[i]
-		kar.draw_circle(k[0], k[2] * (1.0 + _tipi_g * 0.5), Color(1, 1, 1, 0.35 + 0.35 * _tipi_g))
-	kar.bas(self)
 	# hasar / düşük can kenarlığı
 	for o in dunya.oyuncular:
 		var dusuk: float = 1.0 - clampf(o.can / (o.can_max * 0.35), 0.0, 1.0) if o.ayakta() else 0.0
@@ -257,15 +325,6 @@ func _draw() -> void:
 		var w := yazi.get_string_size(tr(t2), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
 		_panel(Rect2(sp.x - w * 0.5, sp.y - 20, w, 28))
 		_yaz(t2, Vector2(sp.x - w * 0.5, sp.y), 16, P.KUM, HORIZONTAL_ALIGNMENT_CENTER, w)
-	# nişangâh
-	if nisangah.x >= 0.0 and dunya.oyuncular[0].ayakta():
-		var o0 = dunya.oyuncular[0]
-		var acik: float = 8.0 + (S.SILAHLAR[o0.silah]["dagilim"] + o0.bloom) * 60.0
-		for k in 4:
-			var y := Vector2.from_angle(k * PI * 0.5 + PI * 0.25)
-			draw_line(nisangah + y * acik, nisangah + y * (acik + 7.0), Color(0, 0, 0, 0.6), 4.0)
-			draw_line(nisangah + y * acik, nisangah + y * (acik + 7.0), P.KUM, 2.0)
-		draw_circle(nisangah, 1.6, P.KUM)
 	# bildirimler
 	for i in _bildirim.size():
 		var b2: Dictionary = _bildirim[i]

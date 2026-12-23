@@ -39,6 +39,8 @@ func _calis() -> void:
 			await _boyut()
 		"yayin":
 			await _yayin()
+		"vitrin":
+			await _vitrin()
 	get_tree().quit()
 
 func _ekran() -> void:
@@ -269,3 +271,63 @@ class Ikon extends Control:
 		draw_circle(o, s.x * 0.08, Color("#ebdfc4"))
 		draw_circle(o - yon * s.x * 0.01, s.x * 0.045, Color("#2a2621"))
 		draw_rect(Rect2(Vector2(0, s.y - s.y * 0.05), Vector2(s.x, s.y * 0.05)), Color("#e5484d"))
+
+## Aynı tohumla aynı yerler: görsel değişiklikleri önce/sonra karşılaştırmak için. Dosyalar --etiket ile ayrılır.
+func _vitrin() -> void:
+	ana.tohum = 77
+	await kare(30)
+	await goruntu(ana.etiket + "_0menu")
+	ana.basla(1)
+	ana.arayuz._bildirim.clear()
+	var d = ana.dunya
+	var o = d.oyuncular[0]
+	seed(5)
+	var bos := func(p: Vector2) -> Vector2: return d._coz(p, 14.0)
+	var kur := func(p: Vector2, yon: Vector2) -> void:
+		o.p = bos.call(p)
+		o.yon = yon.normalized()
+		ana.sahne.kamera.position = o.p
+		ana.sahne.kamera.reset_smoothing()
+		o.can = o.can_max
+		o.isi = 90.0
+		d.suru_sayac = 99.0
+		ana.bot_komutlari = [_dur(o.yon)]
+	# sokak lambası altında çatışma, her tür zombi
+	var lp: Vector2 = d.harita.lambalar[3]
+	kur.call(lp + Vector2(-60, 40), Vector2(1, 0.15))
+	for i in 7:
+		var zp: Vector2 = o.p + Vector2(130 + 42 * i, -80 + 47 * (i % 4))
+		var z = d._zombi_ekle(bos.call(zp), i % 6, 2)
+		z.can = 50.0
+	d._zombi_ekle(bos.call(o.p + Vector2(-90, 60)), 0, 2)
+	await kare(40)
+	ana.sahne.olay({"t": "zombi_oldu", "p": o.p + Vector2(90, 60), "tur": 0, "yon": Vector2.RIGHT, "id": 3})
+	ana.sahne.olay({"t": "zombi_oldu", "p": o.p + Vector2(150, 90), "tur": 1, "yon": Vector2.RIGHT, "id": 4})
+	await kare(8)
+	d._ates(o)
+	await kare(2)
+	await goruntu(ana.etiket + "_1catisma")
+	d.zombiler.clear()
+	# bina içi
+	var b: Rect2i = d.harita.binalar[4]["r"]
+	kur.call(d.harita.merkez(b.get_center()), Vector2(-1, 0.4))
+	await kare(40)
+	await goruntu(ana.etiket + "_2bina")
+	# yanan varil başı, park
+	d.atesler[0]["kalan"] = 60.0
+	kur.call(d.atesler[0]["p"] + Vector2(0, 46), Vector2(0.6, -1))
+	d._zombi_ekle(bos.call(o.p + Vector2(-120, -40)), 5, 0)
+	await kare(60)
+	await goruntu(ana.etiket + "_3ates")
+	d.zombiler.clear()
+	kur.call(d.harita.tahliye + Vector2(-120, 60), Vector2(1, -0.4))
+	await kare(40)
+	await goruntu(ana.etiket + "_4pist")
+	d.tipi_sayac = 0.05
+	await kare(150)
+	await goruntu(ana.etiket + "_5tipi")
+
+func _dur(yon: Vector2):
+	var k = preload("res://scripts/sim/komut.gd").new()
+	k.nisan = yon
+	return k
