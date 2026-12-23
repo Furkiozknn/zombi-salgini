@@ -6,7 +6,7 @@ param(
     [int]$Kuyruk = 60
 )
 $proje = Split-Path $PSScriptRoot -Parent
-$kilit = 'D:\Claude Code\oyunlar\_ortak\kilit.ps1'
+$kilit = Join-Path (Split-Path $proje -Parent) '_ortak\kilit.ps1'
 $cikti = Join-Path $proje 'araclar\son_cikti.txt'
 $hata = Join-Path $proje 'araclar\son_hata.txt'
 $godot = (Get-Command godot).Source
