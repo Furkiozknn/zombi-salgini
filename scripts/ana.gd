@@ -25,7 +25,7 @@ var tohum := 0
 var yazi: SystemFont
 var kalin: SystemFont
 var _nasil_acik := false
-var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0], "market": {}}
+var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0], "market": {}, "ilk_pay": false}
 var oto_mod := ""
 var profil_mod := ""
 var etiket := "x"
@@ -440,7 +440,7 @@ func _duraklat() -> void:
 	_dugme("Ana menü", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 60, 300, 50), func():
 		_kazanci_yaz()
 		_menu())
-	_etiket("Bırakırsan koşu biter, depoya %d parça gider." % dunya.depo_kazanci(), Rect2(e.x * 0.5 - 195, e.y * 0.5 + 116, 390, 26), 14, P.KUM)
+	_etiket("Bırakırsan koşu biter, depoya %d parça gider." % _depo_payi(), Rect2(e.x * 0.5 - 195, e.y * 0.5 + 116, 390, 26), 14, P.KUM)
 	if not dunya.kartlar.is_empty():
 		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 400, e.y * 0.5 + 162, 800, 30), 16, P.FENER)
 
@@ -501,11 +501,19 @@ func _tezgah() -> void:
 	var k := _dugme("Kapat (Esc)", Rect2(e.x * 0.5 - 100, e.y * 0.5 + 150, 200, 46), _devam, 18)
 	(ilk if ilk else k).grab_focus()
 
+## Koşunun depoya götüreceği parça. Oynanmış ilk koşu en ucuz ürüne yeter.
+func _depo_payi() -> int:
+	var parca: int = dunya.depo_kazanci()
+	if not kayit["ilk_pay"] and dunya.zaman >= S.ILK_PAY_SURE:
+		parca = maxi(parca, S.ILK_PAY - market.para())
+	return parca
+
 ## Koşunun parçasını ve öldürülen zombileri kayda geçirir. Yarıda bırakılan koşu düşmüş sayılır.
 func _kazanci_yaz() -> int:
-	var parca: int = dunya.depo_kazanci()
+	var parca := _depo_payi()
 	if oto_mod != "" or profil_mod != "":
 		return parca
+	kayit["ilk_pay"] = kayit["ilk_pay"] or dunya.zaman >= S.ILK_PAY_SURE
 	for o in dunya.oyuncular:
 		kayit["oldurme"] += o.oldurme
 	if dunya.sonuc == "kurtuldu":

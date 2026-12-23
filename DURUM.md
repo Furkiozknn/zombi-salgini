@@ -138,3 +138,6 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - Paket adı `io.github.furkiozknn.zombisalgini`. Uygulamada iki kişi, ikinci karakter ve Çıkış yok.
 - Telefon düzeltmeleri (altı oyunda ortak): geri ve ses tuşları klavye sayılmaz (`klavye()`; yoksa ekran düğmeleri kalkıyordu), kaynaklar penceresini açan dokunuş onu kapatmaz.
 - Galaxy Tab A7: menü 60, koşu 44-45 kare/sn, "Hafif" görüntüde 45-56; dokunmatik, geri tuşu, arkaya atma, market ve çıkış denendi. Dokunmatikte durum paneli çubukla "Saat" düğmesinin arasına sığacak boyda çizilir (`arayuz.gd`).
+
+## v0.12.2 (23.12.2026)
+- Oynanmış ilk koşu marketteki en ucuz ürüne yetecek kadar parça getirir.
