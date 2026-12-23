@@ -11,7 +11,7 @@ pistine ulaşıp telsizle helikopter çağırmak, 75 sn dayanmak ve binmek. Tek 
 
 ## Yapı
 - `scripts/sim/`: kurallar (sabit, harita üretici, komut, dunya). Görüntüden ve girdiden bağımsız, sabit adım.
-- `scripts/oyun/`: palet (renkler tek yerde), sahne (çizim, ışık, kamera), ses (efektler kodla üretilen, müzik `muzik/gece.ogg`), arayuz, girdi.
+- `scripts/oyun/`: palet (renkler tek yerde), sahne (çizim, ışık, kamera), ses (çoğu gerçek kayıt `ses/`, müzik `muzik/gece.ogg`), arayuz, girdi.
 - **Ara sahneler (0.9.0):** `scripts/oyun/ara_sahne.gd` (bant, yazı, geçme; bütün Godot oyunlarında aynı dosya), `ara_sahneler.gd` (sahneler, helikopter çizimi). Giriş ilk tek kişilik koşuda, ilk tipi, ilk telsiz çağrısı ve ilk yenilgi birer kez, kurtuluş her kaçışta; iki kişilikte yalnız kapanışlar. Kamera `sahne.cekim`, ek çizim `sahne.ek`; `arayuz.yalniz_hava` göstergeyi gizler, kar kalır. `--oto` ve `--profil` sahneleri açmaz.
 - `scripts/ana.gd`: menü, koşu, duraklat, tezgâh, sonuç. `scripts/bot.gd`: test botu. `scripts/oto.gd`: ekran turu.
 
@@ -105,3 +105,8 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.9.0 (23.12.2026)
 - Kısa ara sahneler: karlı şehir ve telsiz, ilk tipi, telsiz çağrısı, helikopterle kaçış ve ilk yenilgi. Dokunuş ya da tuş hemen geçer; girişi menüdeki Hikâye düğmesi yeniden oynatır.
+
+## v0.10.0 (23.12.2026): gerçek sesler
+
+- `ses/` 26 yeni OGG (~220 KB), kaynak `ses/KAYNAK.txt`. Kodla kalanlar: aldı, saat, kurtuluş, menü tıkı, helikopter pervanesi. Atışlar hafif doyurulup sentez seslerin düzeyine getirildi.
+- `cal()` dizi verilen sesten her seferinde birini seçer. Sesli kayıtla düzeylere bakıldı; kulakla dinlenmedi.

@@ -82,7 +82,10 @@ func _ready() -> void:
 	ortak = preload("res://scripts/oyun/ortak.gd").new()
 	ortak.taban = 0.7
 	ortak.adres = "https://furkiozknn.github.io/zombi-salgini/"
-	ortak.kaynak = ["Abstraction · FREE Music Loop Bundle · tallbeard.itch.io · CC0", "PhlegmLee · Horror Sound Pack · phlegmlee.itch.io · CC0"]
+	ortak.kaynak = ["Abstraction · FREE Music Loop Bundle · tallbeard.itch.io · CC0", "PhlegmLee · Horror Sound Pack · phlegmlee.itch.io · CC0",
+		"The Soundrack · Archery Sound Pack · thesoundrack.itch.io · CC BY 4.0", "Dillon Becker · Super Dialogue Audio Pack · dillonbecker.itch.io · CC BY 4.0",
+		"rubberduck · 25 CC0 bang, 80 CC0 creature SFX · opengameart.org · CC0", "Ci · 400 Sounds Pack · ci.itch.io · CC0",
+		"MickBoere, colorsCrimsonTears, Raining-0n-Satrn, lmbubec, InMotionAudio · Freesound · CC0"]
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
 	ortak.paylas = _paylas_metni
 	ortak.kalite = sahne.kalite

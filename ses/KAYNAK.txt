@@ -1,3 +1,29 @@
 inilti1, inilti2, hirilti ("Deep Growl"), suru ("Eerie Sound"), son ("Jumpscare - 03") (.ogg): PhlegmLee; kısaltıldı
 Paket: Horror Sound Pack, https://phlegmlee.itch.io/horror-sound-pack
 Lisans: CC0 (kamu malı)
+
+tabanca.ogg: "bang_04"; tabanca.ogg: "shot_01"; tufek.ogg: "bang_08"; tufek.ogg: "shot_02"; pompali.ogg: "bang_07"; pompali.ogg: "cannon_04"; patladi.ogg: "bang_06"; patladi.ogg: "cannon_02"
+Paket: 25 CC0 bang / firework SFX, rubberduck, https://opengameart.org/content/25-cc0-bang-firework-sfx
+Lisans: CC0 (kamu malı)
+
+yay.ogg: "Arrow Whoosh 01"; yay.ogg: "Bow Handle 01"
+Paket: Archery Sound Pack, The Soundrack, https://thesoundrack.itch.io/archery-sound-pack
+Lisans: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+levye.ogg: "swipe"; isabet1, isabet2.ogg: "punch"; isabet1.ogg: "impact_wet"; isabet2.ogg: "splat_quick"; oldu1.ogg: "impact_wet_big"; oldu2.ogg: "crunch_splat"; bos.ogg: "metal_blunt_tap"; doldur.ogg: "weapon_equip"; silah.ogg: "weapon_equip_short"; barikat1.ogg: "baseball_bat_on_wood"; barikat2.ogg: "wood_on_wood"; kirildi.ogg: "wooden_door_break"; sargi.ogg: "clothing_1"; sargi.ogg: "velcro_fast"
+Paket: 400 Sounds Pack, Ci (ci.itch.io), https://ci.itch.io/400-sounds-pack
+Lisans: CC0 (kamu malı)
+
+aci1.ogg: "damage_1_alex"; aci2.ogg: "damage_2_ian"; aci3.ogg: "damage_3_karen"; aci4.ogg: "damage_5_meghan"
+Paket: Super Dialogue Audio Pack, Dillon Becker, https://dillonbecker.itch.io/sdap
+Lisans: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+telsiz.ogg: "Crackly White Noise" (Raining-0n-Satrn, https://freesound.org/people/Raining-0n-Satrn/sounds/644432/); telsiz.ogg: "Static Voice" (colorsCrimsonTears, https://freesound.org/people/colorsCrimsonTears/sounds/585798/); buz1.ogg: "Ice Cube Tray Crack" (lmbubec, https://freesound.org/people/lmbubec/sounds/119452/); buz2.ogg: "ICEBrk_Break04_InMotionAudio_FREESampleSunday" (InMotionAudio, https://freesound.org/people/InMotionAudio/sounds/719973/); kalp.ogg: "Heavy Heartbeat" (MickBoere, https://freesound.org/people/MickBoere/sounds/276578/)
+Paket: Understar CC0 Sound Effects (Freesound kayıtları), https://nextgenrungames.itch.io/nextgen-cc0-game-audio-bundle
+Lisans: CC0 (kamu malı)
+
+ciglik.ogg: "scream_01"; ciglik.ogg: "scream_02"
+Paket: 80 CC0 creature SFX, rubberduck, https://opengameart.org/content/80-cc0-creature-sfx
+Lisans: CC0 (kamu malı)
+
+Sesler kesildi, seviyeleri eşitlendi; döngülerin uçları kaynaştırıldı, bazıları üst üste bindirildi.

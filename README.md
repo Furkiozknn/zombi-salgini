@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.10.0`: gerçek ses kayıtları: tabanca, pompalı ve tüfek atışı, yay, tahta barikat, kırılan kapı, çatlayan buz, telsiz cızırtısı, yaralanma sesleri ve düşük canda kalp atışı.
 - `v0.9.0`: kısa ara sahneler: karlı şehir ve telsiz, ilk tipi, telsiz çağrısı, helikopterle kaçış ve ilk yenilgi. Dokunuş ya da tuş hemen geçer; girişi menüdeki Hikâye düğmesi yeniden oynatır.
 - `v0.8.0`: yeni görünüm: dokulu sokaklar, tuğla duvarlar, ay ışığı gölgeleri, yeniden çizilmiş zombiler ve oyuncular, ayak izi, duman, ateş parıltısı ve derinlikli kar. Telefon ve tablette belirgin biçimde daha akıcı.
 - `v0.7.1`: tek kişide ok tuşları da yürütür.
@@ -94,3 +95,5 @@ MIT. Bkz. [LICENSE](LICENSE). Müzik: "Sketchbook 2024-02-14_L01", Abstraction (
 bkz. [muzik/KAYNAK.txt](muzik/KAYNAK.txt).
 
 Zombi sesleri: PhlegmLee, [Horror Sound Pack](https://phlegmlee.itch.io/horror-sound-pack), CC0. Ayrıntı: `ses/KAYNAK.txt`.
+
+Öteki sesler (ayrıntı `ses/KAYNAK.txt`): yaralanma Dillon Becker, [Super Dialogue Audio Pack](https://dillonbecker.itch.io/sdap), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); yay The Soundrack, [Archery Sound Pack](https://thesoundrack.itch.io/archery-sound-pack), CC BY 4.0; atış, patlama ve çığlık rubberduck, [25 CC0 bang](https://opengameart.org/content/25-cc0-bang-firework-sfx) ve [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx), CC0; vuruş, tahta, doldurma Ci, [400 Sounds Pack](https://ci.itch.io/400-sounds-pack), CC0; telsiz, buz ve kalp Freesound kayıtları, CC0. Kayıtlar kesildi ve seviyeleri eşitlendi.
