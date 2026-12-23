@@ -116,3 +116,11 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - Harita çevresindeki orman bir kez resme çiziliyor (`_orman_pisir`), haritanın altında kalan yeri çizilmiyor.
 - Tablette aynı sahnede (kademe 2): tek kişi 42 → 57, iki kişi 29 → 48 kare/sn; görüntü aynı. Gölge atlasını küçültmek ya da gölge veren cisimleri azaltmak hız kazandırmadı.
 - Dokunmatikte iki oyuncunun panelleri üst üste çiziliyordu; ikincisi sol üst köşede.
+
+## v0.11.0 (23.12.2026): market
+- `scripts/oyun/market.gd`: kilit, sınır, satın alma ve kart ekranı; bütün Godot oyunlarında aynı dosya, kullanımı dosyanın başında. Ürünler `S.MARKET`, eşikler `S.MARKET_ESIK`, kayıt `kayit["market"]` (para, al, sec, gor). Eski kayıt aynen açılır, seviye eski zombi ve kurtuluş sayısından hesaplanır.
+- Para parça: `Dunya.depo_kazanci()`. Tezgâhtaki koşu içi geliştirmeler aynı kaldı; tezgâhta harcanan parça depoya gitmez.
+- Etkiler `Dunya` 4. değişkeni (`cephane`): boşsa oyun eskisiyle birebir aynı. Tek seferlik ürün koşu başlarken çantadan düşer. İki kişide tek seferlikler sırayla dağıtılır, kalıcılar ikisine de işler.
+- **Kayıt hatası düzeldi:** `use_custom_user_dir` web'de kaydı kalıcı depoya yazmıyordu; `config/use_custom_user_dir.web=false` ile web `app_userdata` altına yazar, masaüstü yeri aynı. Chrome'da yenileyerek denendi.
+- Bot (4 sıradan, 2 acemi): marketsiz 1/8, bütün ürünlerle 5/6 kurtuluş.
+- Görüntü: `-- --oto=market [--dil=en]` (kayda koşu sonucu yazar; önce `kayit.json` yedekle).

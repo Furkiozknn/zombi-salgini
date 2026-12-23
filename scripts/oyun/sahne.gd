@@ -30,6 +30,8 @@ var _ust: Node2D
 var _parilti: Node2D              # kendi ışığı olan şeyler: alev, göz, namlu, lamba halesi (toplanır)
 var _atlas: SubViewport
 var doku: Texture2D
+var mont := P.KUM                 # 1. oyuncunun montu (marketten renk alınabilir)
+var _mont_pisen := P.KUM
 var _ayak: Array = []             # oyuncunun son ayak izleri [konum, açı]
 var _ayak_yol := [0.0, 0.0]
 var _efekt_t := 0.0               # kor, duman ve nefes doğurma saati
@@ -57,8 +59,12 @@ func kur(d) -> void:
 	for c in get_children():
 		if c != _atlas and c != _orman:
 			c.queue_free()
+	if _atlas != null and _mont_pisen != mont:
+		_atlas.queue_free()
+		_atlas = null
 	if _atlas == null:
-		_atlas = Atlas.pisir()
+		_mont_pisen = mont
+		_atlas = Atlas.pisir(mont)
 		add_child(_atlas)
 		doku = _atlas.get_texture()
 	_ayak.clear()

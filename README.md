@@ -28,6 +28,8 @@ on one screen. Made with Godot 4.
 - Silah sesi zombileri çeker; levye sessizdir ama yakından vurur. Mermi sınırlıdır.
 - Binaları ara: mermi, sargı, tahta ve parça çıkar. Tahtayla kapılara barikat kur.
 - Sıcak ışıklı güvenli evlerdeki tezgâhta parçalarla geliştirme al (büyük şarjör, hızlı doldurma, kalın mont, sessiz adım).
+- Koşudan kalan parça depoya gider: kurtulursan hepsi (ve 6 fazlası), düşersen yarısı; her 25 zombi de 1 parça getirir. Menüdeki markette
+  bir sonraki koşuya erzak ya da kalıcı donanım al. Ürünler seviyeyle açılır (her zombi 1, her kurtuluş 80 puan) ve sayıları sınırlıdır.
 - Sürü gelmeden önce uyarılırsın. Üç silah, sessiz yay ve levye, altı zombi türü var.
 - Dört karakterden birini seç; her telsiz pilinde ekip üç karttan birini alır, etkisi koşu boyunca sürer.
 - Çığırtkan seni görünce bağırır ve çevredekiler koşar: bağırmadan indir. Ayaz ölünce soğuk patlar.
@@ -72,6 +74,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.11.0`: market: koşularda topladığın parça depoya girer, menüdeki markette harcanır. Altı standart ürün (sargı, mermi, tahta, saat, bir koşuluk pompalı, mermi kemeri) ve sekiz özel ürün (cep sobası, kancalı levye, sirenli saat, tüylü bot, uzun anten, avcı yayı, iki mont) var. Ürünler seviye kilitli, sayıları sınırlı; gerçek para yok. Düzeltme: tarayıcıda koşu, kurtuluş ve ayarlar sayfa yenilenince siliniyordu, artık saklanıyor.
 - `v0.10.0`: gerçek ses kayıtları: tabanca, pompalı ve tüfek atışı, yay, tahta barikat, kırılan kapı, çatlayan buz, telsiz cızırtısı, yaralanma sesleri ve düşük canda kalp atışı.
 - `v0.10.1`: telefon ve tablette oyun belirgin akıcı, en çok da iki kişide; görüntü aynı. Dokunmatikte iki oyuncunun panelleri artık üst üste binmiyor.
 - `v0.9.0`: kısa ara sahneler: karlı şehir ve telsiz, ilk tipi, telsiz çağrısı, helikopterle kaçış ve ilk yenilgi. Dokunuş ya da tuş hemen geçer; girişi menüdeki Hikâye düğmesi yeniden oynatır.

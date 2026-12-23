@@ -42,6 +42,7 @@ class Oyuncu:
 	var son_hasar := 99.0
 	var isi := 100.0
 	var saat_n := 1               # çalar saat
+	var cep_soba := 0             # marketten: donmaya az kala yanan cep sobası
 	var dondu := 0.0              # donarak kaybedilen can (istatistik)
 
 	func ayakta() -> bool:
@@ -116,9 +117,11 @@ var kart_hak := 0                # seçilmeyi bekleyen kart sayısı (telsiz pil
 var kart_secenek: Array = []
 var son_nefes_bitti := false
 var _krng := RandomNumberGenerator.new()
+var cephane := {}                # marketten getirilenler {ürün: adet}
 
-func _init(t: int, kisi: int = 1, karakterler: Array = []) -> void:
+func _init(t: int, kisi: int = 1, karakterler: Array = [], getirilen := {}) -> void:
 	tohum = t
+	cephane = getirilen
 	_rng.seed = t * 7919 + 13
 	_krng.seed = t * 104729 + 7
 	harita = Harita.new(t)
@@ -128,6 +131,7 @@ func _init(t: int, kisi: int = 1, karakterler: Array = []) -> void:
 		o.p = harita.baslangic + Vector2(i * 28.0, 0)
 		_karakter_kur(o, karakterler[i] if i < karakterler.size() else "bekci")
 		oyuncular.append(o)
+	_cephane_kur()
 	for z in harita.zombiler:
 		var zz := _zombi_ekle(z["p"], z["tur"], 0)
 		if z["tur"] < 2 and disarida(zz.p) and posmod(zz.id * 37 + t, 100) < S.HEYKEL_ORAN * 100.0:
@@ -165,6 +169,45 @@ func _karakter_kur(o: Oyuncu, id: String) -> void:
 			o.can_max = 80.0
 			o.can = 80.0
 	o.dayan = dayan_max(o)
+
+func guc(id: String) -> int:
+	return int(cephane.get(id, 0))
+
+## Marketten alınanlar koşuya girer: tek seferlikler sırayla dağıtılır, kalıcılar bütün ekibindir.
+func _cephane_kur() -> void:
+	for id: String in ["sargi", "mermi", "tahta", "saat"]:
+		for i in guc(id):
+			var o: Oyuncu = oyuncular[i % oyuncular.size()]
+			match id:
+				"sargi": o.sargi_n += 1
+				"mermi": o.yedek["tabanca"] += 12
+				"tahta": o.tahta = mini(o.tahta + 2, 6)
+				"saat": o.saat_n = mini(o.saat_n + 1, S.SAAT_EN_COK)
+	if guc("pompali") > 0:
+		var p: Oyuncu = oyuncular[0]
+		p.silahlar[2] = true
+		p.sarjor[2] = sarjor_boy(p, 2)
+		p.yedek["fisek"] += 6
+	for o: Oyuncu in oyuncular:
+		o.yedek["tabanca"] += 6 * guc("kemer")
+		o.cep_soba = guc("soba")
+		if guc("yay") > 0:
+			o.silahlar[S.YAY] = true
+			o.sarjor[S.YAY] = 1
+			o.yedek["ok"] += 5
+
+## Koşu bitince depoya giden parça: kurtulan hepsini ve ödülünü, düşen yarısını götürür.
+func depo_kazanci() -> int:
+	var parca := 0
+	var oldurme := 0
+	for o: Oyuncu in oyuncular:
+		parca += o.parca
+		oldurme += o.oldurme
+	if sonuc == "kurtuldu":
+		parca += S.DEPO_KURTULUS
+	else:
+		parca = ceili(parca * 0.5)
+	return parca + oldurme / S.DEPO_ZOMBI
 
 func _tur_degis(z: Zombi, tur: int) -> void:
 	z.tur = tur
@@ -373,7 +416,7 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 	# hareket
 	var h := k.hareket.limit_length(1.0)
 	var hiz := S.OYUNCU_HIZ
-	var usuyor := o.isi < S.ISI_SOGUK
+	var usuyor := o.isi < S.ISI_SOGUK and guc("bot") == 0
 	var kosuyor := k.kos and h.length() > 0.2 and o.dayan > 0.0 and o.sargi_sure <= 0.0 and not usuyor
 	if kosuyor:
 		hiz = S.KOSU_HIZ
@@ -455,6 +498,10 @@ func _isi_adim(o: Oyuncu, dt: float) -> void:
 	if kartlar.has("kar_derisi"):
 		kayip *= 0.5
 	o.isi = maxf(0.0, o.isi - kayip * dt)
+	if o.isi < S.SOBA_ESIK and o.cep_soba > 0:
+		o.cep_soba -= 1
+		o.isi += S.SOBA_ISI
+		_olay({"t": "cep_soba", "o": o.no, "p": o.p})
 	if o.isi <= 0.0:
 		o.can -= S.DONMA_HASAR * dt
 		o.dondu += S.DONMA_HASAR * dt
@@ -483,7 +530,7 @@ func en_yakin_ates(p: Vector2, yanan: bool) -> Vector2:
 
 ## Telsiz şimdi açılırsa helikoptere kaç saniye dayanmak gerekir (şafaktan önce daha uzun).
 func final_tahmini() -> float:
-	return minf(S.FINAL_MAX, S.FINAL_SURE + maxf(0.0, S.SAFAK - zaman) * S.FINAL_EK)
+	return minf(S.FINAL_MAX, S.FINAL_SURE + maxf(0.0, S.SAFAK - zaman) * S.FINAL_EK) * (0.8 if guc("anten") > 0 else 1.0)
 
 ## Oyun saati metni: 00:00'da başlar, şafak 05:00.
 func saat_metni() -> String:
@@ -539,7 +586,7 @@ func _saat_at(o: Oyuncu) -> void:
 		if kati_nokta(q):
 			break
 		p = q
-	saatler.append({"p": p, "kalan": S.SAAT_SURE, "ses": 0.0})
+	saatler.append({"p": p, "kalan": S.SAAT_SURE + (4.0 if guc("siren") > 0 else 0.0), "ses": 0.0})
 	_olay({"t": "saat_atildi", "o": o.no, "a": o.p, "p": p})
 
 func _saatler_adim(dt: float) -> void:
@@ -551,7 +598,7 @@ func _saatler_adim(dt: float) -> void:
 			s["ses"] = 0.5
 			_olay({"t": "saat", "p": s["p"]})
 			for z: Zombi in zombiler:
-				if z.donuk or z.tur == S.YAGMACI or z.p.distance_to(s["p"]) > S.SAAT_R:
+				if z.donuk or z.tur == S.YAGMACI or z.p.distance_to(s["p"]) > S.SAAT_R * (1.25 if guc("siren") > 0 else 1.0):
 					continue
 				var o := _en_yakin_oyuncu(z.p)
 				if o != null and o.p.distance_to(z.p) < S.SAAT_YAKIN:
@@ -707,9 +754,10 @@ func _vur(o: Oyuncu) -> void:
 	var sil: Dictionary = S.SILAHLAR[0]
 	o.bekleme = sil["bekleme"]
 	var vurdu := false
+	var menzil: float = sil["menzil"] * (1.33 if guc("kanca") > 0 else 1.0)
 	for z: Zombi in zombiler.duplicate():
 		var d: Vector2 = z.p - o.p
-		if d.length() > sil["menzil"] + z.r:
+		if d.length() > menzil + z.r:
 			continue
 		if absf(o.yon.angle_to(d)) > sil["aci"] * 0.5 and d.length() > z.r + S.OYUNCU_R:
 			continue

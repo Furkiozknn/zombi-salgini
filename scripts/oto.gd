@@ -39,9 +39,41 @@ func _calis() -> void:
 			await _boyut()
 		"yayin":
 			await _yayin()
+		"market":
+			await _market()
 		"vitrin":
 			await _vitrin()
 	get_tree().quit()
+
+## Market ekranı: kayda yazmadan, örnek para ve puanla.
+func _market() -> void:
+	ana.market.depo = {"para": 21, "gor": 2, "al": {"sargi": 2, "kemer": 1, "mont_kor": 1}, "sec": {"mont": "mont_kor"}}
+	ana.market.puan = func() -> int: return 176
+	ana.market.kaydet = Callable()
+	ana._menu()
+	await kare(30)
+	await goruntu("market_menu_" + ana.etiket)
+	ana._market_ac()
+	await kare(20)
+	await goruntu("market_1_" + ana.etiket)
+	ana.market._sekme_sec(1)
+	ana.market._bas("siren")
+	await kare(20)
+	await goruntu("market_2_" + ana.etiket)
+	ana.market.kapat()
+	await kare(10)
+	ana.basla(1)
+	await kare(60)
+	await goruntu("market_mont_" + ana.etiket)
+	ana.dunya.oyuncular[0].oldurme = 70
+	ana.dunya.oyuncular[0].parca = 7
+	ana.dunya.sonuc = "oldu"
+	ana.market.puan = func() -> int: return ana.kayit["oldurme"] + 60
+	ana.kayit["oldurme"] = 0
+	ana.kayit["kurtulus"] = 0
+	ana._sonuc()
+	await kare(20)
+	await goruntu("market_sonuc_" + ana.etiket)
 
 func _ekran() -> void:
 	await kare(40)

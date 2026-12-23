@@ -4,10 +4,11 @@ config_version=5
 [application]
 
 config/name="Zombi Salgını"
-config/version="0.10.1"
+config/version="0.11.0"
 config/description="Gece şehirde zombilerden kaç, savaş, tahliye noktasına ulaş"
 run/main_scene="res://ana.tscn"
 config/use_custom_user_dir=true
+config/use_custom_user_dir.web=false
 config/custom_user_dir_name="ZombiSalgini"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60

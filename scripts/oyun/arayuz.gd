@@ -90,6 +90,8 @@ func olay(e: Dictionary) -> void:
 			bildir("%d. oyuncu yerde! Yanına gidip E ile kaldır." % e["o"], P.ALARM)
 		"kalkti":
 			bildir("%d. oyuncu ayağa kalktı." % e["o"])
+		"cep_soba":
+			bildir("Cep soban yandı: ısındın.", P.FENER)
 		"gelisti":
 			bildir("Geliştirme alındı.")
 		"yakti":

@@ -33,6 +33,7 @@ func _init() -> void:
 	_yay_testi()
 	_yeni_zombi_testi()
 	_fare_testi()
+	_market_testi()
 	_hiz_testi()
 	print("SONUC: %d gecti, %d kaldi" % [gecti, kaldi])
 	quit()
@@ -571,6 +572,62 @@ func _yay_testi() -> void:
 	for i in 70:
 		d.adim(1.0 / 60.0, [Komut.new()])
 	bekle(o.sarjor[S.YAY] == 1 and o.yedek["ok"] == 9, "yay kendiliginden dolar", "%d %d" % [o.sarjor[S.YAY], o.yedek["ok"]])
+
+func _market_testi() -> void:
+	var m = preload("res://scripts/oyun/market.gd").new()
+	var puan := [0]
+	var yazildi := [0]
+	m.urunler = S.MARKET
+	m.esikler = S.MARKET_ESIK
+	m.depo = {"para": 5.0}             # kayıttan gelen sayı ondalıklıdır
+	m.puan = func() -> int: return puan[0]
+	m.kaydet = func() -> void: yazildi[0] += 1
+	var kimlik := {}
+	for u in S.MARKET:
+		kimlik[u["id"]] = true
+		if u["fiyat"] is Array:
+			bekle(u["fiyat"].size() == u["sinir"] and u["sev"].size() == u["sinir"], "kademeler tam", u["id"])
+	bekle(kimlik.size() == S.MARKET.size(), "urun kimlikleri tek")
+	bekle(m.para() == 5 and m.sev() == 1, "bos kayitla baslar")
+	bekle(m.al("sargi") and m.para() == 3 and m.adet("sargi") == 1 and yazildi[0] == 1, "alinca para duser ve kaydedilir")
+	bekle(m.al("sargi") and m.engel(m.urun("sargi")) == "sinir" and not m.al("sargi"), "elde en cok iki sargi")
+	bekle(m.engel(m.urun("tahta")) == "para" and not m.al("tahta") and m.para() == 1, "para yetmezse alinmaz")
+	m.para_ekle(100)
+	bekle(m.engel(m.urun("kanca")) == "sev" and not m.al("kanca") and m.para() == 101, "seviye kilidi para olsa da durdurur")
+	puan[0] = S.MARKET_ESIK[1]
+	bekle(m.sev() == 3 and m.al("kanca") and m.al("soba") and m.engel(m.urun("soba")) == "sev", "seviye gelince acilir, ikinci kademe yine kilitli")
+	bekle(m.acilanlar(0, S.MARKET_ESIK[1]).size() == 6, "acilan urunler sayilir", str(m.acilanlar(0, S.MARKET_ESIK[1])))
+	bekle(m.al("mont_kor") and m.secili("mont") == "mont_kor", "mont alininca takilir")
+	m.tak("mont_kor")
+	bekle(m.secili("mont") == "", "mont cikarilir")
+	bekle(m.kullan("sargi") == 2 and m.adet("sargi") == 0 and m.adet("kanca") == 1, "tek seferlik harcanir, kalici kalir")
+	m.depo = JSON.parse_string(JSON.stringify(m.depo))
+	bekle(m.adet("kanca") == 1 and m.adet("soba") == 1, "kayittan doner")
+	m.depo = {"para": -4, "al": {"kanca": 99, "yok": 3}, "sec": [1]}
+	bekle(m.para() == 0 and m.adet("kanca") == 1 and m.adet("yok") == 0 and m.secili("mont") == "", "bozuk kayit siniri asamaz")
+	m.free()
+	# koşuya etkisi
+	var d := Dunya.new(5, 2, ["bekci", "bekci"], {"sargi": 2, "mermi": 1, "saat": 2, "tahta": 1, "pompali": 1, "kemer": 2, "yay": 1, "soba": 1})
+	var a = d.oyuncular[0]
+	var b = d.oyuncular[1]
+	bekle(a.sargi_n == 2 and b.sargi_n == 2 and a.saat_n == 2 and b.saat_n == 2, "getirilenler ekibe dagilir")
+	bekle(a.yedek["tabanca"] == 42 and b.yedek["tabanca"] == 30 and a.tahta == 2 and b.tahta == 0, "mermi ve tahta", "%d %d" % [a.yedek["tabanca"], b.yedek["tabanca"]])
+	bekle(a.silahlar[2] and a.sarjor[2] == 6 and a.yedek["fisek"] == 6 and not b.silahlar[2] and b.silahlar[S.YAY] and b.yedek["ok"] == 5, "pompali birinde, yay ikisinde")
+	a.isi = 17.0
+	d._isi_adim(a, 1.0 / 60.0)
+	var ilk: float = a.isi
+	a.isi = 17.0
+	d._isi_adim(a, 1.0 / 60.0)
+	bekle(ilk > 60.0 and a.isi < 17.5 and a.cep_soba == 0, "cep sobasi bir kez yanar", "%.1f %.1f" % [ilk, a.isi])
+	var sade := Dunya.new(5)
+	bekle(sade.oyuncular[0].yedek["tabanca"] == 18 and is_equal_approx(Dunya.new(5, 1, [], {"anten": 1}).final_tahmini(), sade.final_tahmini() * 0.8), "market bossa oyun ayni, anten sureyi kisaltir")
+	a.parca = 5
+	b.parca = 2
+	a.oldurme = 60
+	d.sonuc = "oldu"
+	bekle(d.depo_kazanci() == 4 + 2, "dusen yarisini goturur", str(d.depo_kazanci()))
+	d.sonuc = "kurtuldu"
+	bekle(d.depo_kazanci() == 7 + S.DEPO_KURTULUS + 2, "kurtulan hepsini goturur")
 
 func _yeni_zombi_testi() -> void:
 	var sayi := {}

@@ -94,7 +94,7 @@ func ag() -> ArrayMesh:
 
 
 ## Dokuyu çizen görünüm; sahneye eklenir ve orada kalır.
-static func pisir() -> SubViewport:
+static func pisir(mont := P.KUM) -> SubViewport:
 	if _uvler.is_empty():
 		var bs := Vector2(1.0 / SUT, 1.0 / SAT)
 		var pay := bs * (1.0 / H)
@@ -118,7 +118,7 @@ static func pisir() -> SubViewport:
 		for i in 4:
 			for k in KARE:
 				_yer(c, OYUNCU + (o * 4 + i) * KARE + k)
-				_oyuncu(c, P.KUM if o == 0 else P.BUZ, i, k * TAU / KARE)
+				_oyuncu(c, mont if o == 0 else P.BUZ, i, k * TAU / KARE)
 	for i in ESYALAR.size():
 		_yer(c, ESYA + i)
 		_esya(c, ESYALAR[i])

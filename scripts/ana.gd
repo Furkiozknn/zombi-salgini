@@ -24,7 +24,7 @@ var kisi := 1
 var tohum := 0
 var yazi: SystemFont
 var kalin: SystemFont
-var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0]}
+var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0], "market": {}}
 var oto_mod := ""
 var profil_mod := ""
 var etiket := "x"
@@ -44,6 +44,7 @@ var dokun: CanvasLayer           # telefon tuşları
 var ortak: CanvasLayer             # dil, ses seviyesi, paylaşma
 var ara: CanvasLayer               # ara sahne bantları ve yazısı
 var sahneler
+var market: CanvasLayer            # menüdeki ve sonuç ekranındaki market
 var _sahne_sira := ""              # bu adımda açılacak ara sahne
 
 func _ready() -> void:
@@ -86,11 +87,12 @@ func _ready() -> void:
 		"The Soundrack · Archery Sound Pack · thesoundrack.itch.io · CC BY 4.0", "Dillon Becker · Super Dialogue Audio Pack · dillonbecker.itch.io · CC BY 4.0",
 		"rubberduck · 25 CC0 bang, 80 CC0 creature SFX · opengameart.org · CC0", "Ci · 400 Sounds Pack · ci.itch.io · CC0",
 		"MickBoere, colorsCrimsonTears, Raining-0n-Satrn, lmbubec, InMotionAudio · Freesound · CC0"]
-	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"]
+	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"] and not market.acik
 	ortak.paylas = _paylas_metni
 	ortak.kalite = sahne.kalite
 	ortak.kose = Vector2(1, 1)
 	add_child(ortak)
+	_market_kur()
 	ara = preload("res://scripts/oyun/ara_sahne.gd").new()
 	add_child(ara)
 	sahneler = preload("res://scripts/oyun/ara_sahneler.gd").new(self)
@@ -112,6 +114,72 @@ func _ready() -> void:
 		var pr: Node = load("res://scripts/profil.gd").new()
 		pr.ana = self
 		add_child(pr)
+
+# ------------------------------------------------------------------ market
+
+const MONTLAR := {"": P.KUM, "mont_kor": Color("#e2563f"), "mont_cam": Color("#7fb069")}
+# ürün -> atlastaki resim (hücre) ve döndürme
+const MARKET_RESIM := {"sargi": "sargi", "mermi": "tabanca", "tahta": "tahta", "saat": "saat", "kemer": "tufek", "soba": "soba", "siren": "saat", "anten": "telsiz"}
+
+func _market_kur() -> void:
+	market = preload("res://scripts/oyun/market.gd").new()
+	market.urunler = S.MARKET
+	market.depo = kayit["market"]
+	market.esikler = S.MARKET_ESIK
+	market.puan = func() -> int: return kayit["oldurme"] + kayit["kurtulus"] * S.MARKET_KURTULUS
+	market.para_yolu = "Koşuda topladığın parça depoya gelir: kurtulursan hepsi, düşersen yarısı."
+	market.puan_yolu = "Her zombi 1 puan, her kurtuluş 80 puan. Seviye yükseldikçe yeni ürün açılır."
+	market.kaydet = _kayit_yaz
+	market.yazi = yazi
+	market.ses = func(ad: String) -> void: ses.cal({"al": "aldi", "olmaz": "bos", "tus": "tus"}[ad], -6.0)
+	market.simge = _market_resim
+	market.kapaninca = func() -> void:
+		sahne.mont = MONTLAR[market.secili("mont")]
+		_ekran.visible = true
+		if durum == "menu":
+			_menu()
+		else:
+			for b in _ekran.get_children():
+				if b is Button:
+					b.grab_focus()
+					break
+	sahne.mont = MONTLAR[market.secili("mont")]
+	add_child(market)
+
+func _market_ac() -> void:
+	_ekran.visible = false
+	market.ac()
+
+func _market_resim(c: Control, id: String, r: Rect2) -> void:
+	var A = Sahne.Atlas
+	var hucre := 0
+	var renk := Color.WHITE
+	if MARKET_RESIM.has(id):
+		hucre = A.esya(MARKET_RESIM[id])
+	else:
+		hucre = {"kanca": A.SILAH, "pompali": A.SILAH + 2, "yay": A.SILAH + 4, "bot": A.IZ}.get(id, A.OYUNCU)
+	if id.begins_with("mont"):
+		c.draw_circle(r.get_center(), r.size.x * 0.42, MONTLAR[id].darkened(0.25))
+		c.draw_circle(r.get_center(), r.size.x * 0.34, MONTLAR[id])
+		c.draw_line(r.get_center() - Vector2(0, r.size.y * 0.33), r.get_center() + Vector2(0, r.size.y * 0.33), MONTLAR[id].darkened(0.5), 3.0)
+		return
+	if id == "bot":
+		renk = Color(3.0, 3.4, 4.0)
+	var kes := Rect2(26, 26, 76, 76)                      # hücrenin boş kenarı kırpılır; silahlar hücrenin sağ yarısındadır
+	if hucre >= A.SILAH and hucre < A.IZ:
+		kes = Rect2(40, 22, 84, 84)
+	c.draw_texture_rect_region(sahne.doku, r, Rect2(Vector2(hucre % A.SUT, hucre / A.SUT) * A.H + kes.position, kes.size), renk)
+
+## Koşuya götürülenler: tek seferlikler çantadan çıkar. Otomatik turlar kayda dokunmaz.
+func _cephane() -> Dictionary:
+	var c := {}
+	if not _insan():
+		return c
+	for u: Dictionary in S.MARKET:
+		var n: int = market.kullan(u["id"]) if u.get("tek", false) else market.adet(u["id"])
+		if n > 0:
+			c[u["id"]] = n
+	return c
 
 # ------------------------------------------------------------------ kayıt
 
@@ -247,6 +315,10 @@ func _menu() -> void:
 	var ka := S.KARAKTERLER[_karakter(_karakter_anlat)] as Dictionary
 	_etiket("%s: %s" % [ka["ad"], ka["acik"]], Rect2(cx - 400, y + 48, 800, 24), 15, P.FENER)
 	y += 78
+	var md := _dugme("Market  ·  %d parça" % market.para(), Rect2(cx - 170, y, 340, 48), _market_ac, 20)
+	if market.alinir_var():
+		md.add_theme_color_override("font_color", P.FENER)
+	y += 56
 	_dugme("Nasıl oynanır", Rect2(cx - 170, y, 166, 48), _nasil, 18)
 	_dugme("Hikâye", Rect2(cx + 4, y, 166, 48), func(): sahneler.giris(_menu), 18)
 	y += 58
@@ -297,7 +369,7 @@ func _insan() -> bool:
 func basla(n: int) -> void:
 	kisi = n
 	var t := tohum if tohum != 0 else randi() % 1000000 + 1
-	dunya = Dunya.new(t, n, range(n).map(func(i): return S.KARAKTERLER[_karakter(i)]["id"]))
+	dunya = Dunya.new(t, n, range(n).map(func(i): return S.KARAKTERLER[_karakter(i)]["id"]), _cephane())
 	sahne.kur(dunya)
 	sahne.serbest = false
 	girdiler = [Girdi.new(1)]
@@ -406,15 +478,18 @@ func _sonuc() -> void:
 		ates += o.ates
 		isabet += o.isabet
 		mesafe += o.mesafe
+	var eski_puan: int = market.puan.call()
 	kayit["oldurme"] += oldurme
 	if kurtuldu:
 		kayit["kurtulus"] += 1
 		if kayit["en_iyi"] <= 0.0 or dunya.zaman < kayit["en_iyi"]:
 			kayit["en_iyi"] = dunya.zaman
+	var parca: int = dunya.depo_kazanci()
+	market.para_ekle(parca)
 	_kayit_yaz()
 	_temizle()
 	var e := _ekran_boyu()
-	_panel(Rect2(e.x * 0.5 - 300, e.y * 0.5 - 210, 600, 420))
+	_panel(Rect2(e.x * 0.5 - 300, e.y * 0.5 - 210, 600, 476))
 	_etiket("KURTULDUN" if kurtuldu else "SALGIN SENİ YUTTU", Rect2(0, e.y * 0.5 - 190, e.x, 60), 44, P.FENER if kurtuldu else P.ALARM, kalin)
 	var bolge := int(dunya.harita.bolge(dunya.merkez()) * 100.0)
 	var m := "Süre: %s\nÖldürülen zombi: %d\nİsabet: %%%d\nYol: %d m\n" % [_sure(dunya.zaman), oldurme, int(100.0 * isabet / maxf(ates, 1.0)), int(mesafe / S.T * 2.0)]
@@ -425,8 +500,14 @@ func _sonuc() -> void:
 	_etiket(m, Rect2(0, e.y * 0.5 - 116, e.x, 200), 21, P.KUM)
 	if not dunya.kartlar.is_empty():
 		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 280, e.y * 0.5 + 62, 560, 50), 15, P.FENER)
-	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 230, e.y * 0.5 + 120, 220, 54), func(): basla(kisi)).grab_focus()
-	_dugme("Ana menü", Rect2(e.x * 0.5 + 10, e.y * 0.5 + 120, 220, 54), _menu)
+	var yeni_puan: int = market.puan.call()
+	_etiket("Depoya %d parça  ·  Seviye %d" % [parca, market.sev()], Rect2(e.x * 0.5 - 290, e.y * 0.5 + 100, 580, 28), 19, P.KUM)
+	var acilan: Array = market.acilanlar(eski_puan, yeni_puan)
+	if not acilan.is_empty():
+		_etiket("Markette yeni: %s" % ", ".join(acilan.map(func(a): return tr(a))), Rect2(e.x * 0.5 - 290, e.y * 0.5 + 126, 580, 26), 16, P.FENER)
+	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 280, e.y * 0.5 + 176, 180, 54), func(): basla(kisi)).grab_focus()
+	_dugme("Market", Rect2(e.x * 0.5 - 90, e.y * 0.5 + 176, 180, 54), _market_ac)
+	_dugme("Ana menü", Rect2(e.x * 0.5 + 100, e.y * 0.5 + 176, 180, 54), _menu)
 
 func _sure(sn: float) -> String:
 	return "%d:%02d" % [int(sn) / 60, int(sn) % 60]
@@ -435,7 +516,7 @@ func _sure(sn: float) -> String:
 
 ## Oyun sonunda paylaşılacak cümle.
 func _paylas_metni() -> String:
-	if durum != "sonuc" or oto_mod != "" or profil_mod != "":
+	if durum != "sonuc" or oto_mod != "" or profil_mod != "" or market.acik:
 		return ""
 	var n := 0
 	for o in dunya.oyuncular:
