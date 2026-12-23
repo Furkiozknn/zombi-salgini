@@ -141,3 +141,15 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.12.2 (23.12.2026)
 - Oynanmış ilk koşu marketteki en ucuz ürüne yetecek kadar parça getirir.
+- Android paketi v0.12.2 (sürüm kodu 1, 24.12.2026) tablette eski paketin üstüne kuruldu, kayıt korundu; koşu, geri tuşu, ana ekrandan dönüş, ekran kapanması, zorla kapatma ve uçak kipinde açılış denendi, hata yok. APK 72,8 MB, AAB 51,7 MB. Mağaza metni ve görüntüleri `D:\Claude Code\android\zombi-salgini\magaza` içinde, betik `magaza.mjs`.
+
+## Sonraki güncelleme (liste, 24.12.2026)
+
+23.12.2026 karakter testi ve telefon boyu denemesinden kalanlar. Hiçbiri oyunu bozmuyor; işe başlarken önce hâlâ geçerli mi bak.
+
+- Ortak `market.gd` eski sürüm: sahip olunan ürünün sonraki kademesi kilitliyse ürün sönük ve "Kilitli" görünüyor. Yenisi `gece-vagonu/scripts/oyun/market.gd`.
+- Can %40'ın altına inince "Q: sargı kullan" uyarısı; vuruşun yönü ekranda gösterilsin.
+- Tablet ve telefon: ilk ipucu satırının sonu Sargı düğmesinin arkasında kalıyor.
+- Kilitli ürünlerde fiyat da yazsın; Marangoz düğmesinin yazısı sığmıyor.
+- Koşu ilk saniyelerde bırakılırsa tek kullanımlık ürünler geri gelsin; kurtuluştan sonra zorluk basamağı.
+- Telefonda yazılar küçük (13-21 birim, yaklaşık 7-10 dp).
