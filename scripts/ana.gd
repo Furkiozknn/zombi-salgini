@@ -24,6 +24,7 @@ var kisi := 1
 var tohum := 0
 var yazi: SystemFont
 var kalin: SystemFont
+var _nasil_acik := false
 var kayit := {"surum": 1, "kurtulus": 0, "kosu": 0, "en_iyi": 0.0, "oldurme": 0, "ses": true, "sarsinti": true, "karakter": [0, 0], "market": {}}
 var oto_mod := ""
 var profil_mod := ""
@@ -88,6 +89,10 @@ func _ready() -> void:
 		"rubberduck · 25 CC0 bang, 80 CC0 creature SFX · opengameart.org · CC0", "Ci · 400 Sounds Pack · ci.itch.io · CC0",
 		"MickBoere, colorsCrimsonTears, Raining-0n-Satrn, lmbubec, InMotionAudio · Freesound · CC0"]
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"] and not market.acik
+	ortak.ana_menude = func() -> bool: return durum == "menu" and not _nasil_acik and not market.acik
+	ortak.ara_ver = func() -> void:
+		if durum == "oyun":
+			_duraklat()
 	ortak.paylas = _paylas_metni
 	ortak.kalite = sahne.kalite
 	ortak.kose = Vector2(1, 1)
@@ -298,6 +303,7 @@ func _ekran_boyu() -> Vector2:
 
 func _menu() -> void:
 	durum = "menu"
+	_nasil_acik = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	arayuz.visible = false
 	ses.dongu(0.0, 0.0)
@@ -305,6 +311,7 @@ func _menu() -> void:
 	dunya = Dunya.new(tohum if tohum != 0 else 4242, 1)
 	dunya.oyuncular[0].olu = true
 	ses.muzik_db = -9.0
+	sahne.serbest = true
 	sahne.kur(dunya)
 	_menu_kamera = dunya.harita.baslangic
 	_temizle()
@@ -325,11 +332,13 @@ func _menu() -> void:
 	var y := 250.0
 	var ilk := _dugme("Tek kişi", Rect2(cx - 170, y, 340, 54), _tek_kisi)
 	y += 64
-	_dugme("İki kişi (aynı ekran)", Rect2(cx - 170, y, 340, 54), func(): basla(2))
-	y += 64
-	for i in 2:
+	var kisiler := 1 if OS.has_feature("android") else 2      # iki kişi klavye ister
+	if kisiler == 2:
+		_dugme("İki kişi (aynı ekran)", Rect2(cx - 170, y, 340, 54), func(): basla(2))
+		y += 64
+	for i in kisiler:
 		var kr: Dictionary = S.KARAKTERLER[_karakter(i)]
-		_dugme("%d. oyuncu: %s" % [i + 1, kr["ad"]], Rect2(cx - 170 + i * 174, y, 166, 44), func():
+		_dugme("%d. oyuncu: %s" % [i + 1, kr["ad"]], Rect2(cx - 170 + i * 174, y, 166 if kisiler == 2 else 340, 44), func():
 			kayit["karakter"][i] = (_karakter(i) + 1) % S.KARAKTERLER.size()
 			_kayit_yaz()
 			_karakter_anlat = i
@@ -355,7 +364,7 @@ func _menu() -> void:
 		_kayit_yaz()
 		_menu(), 18)
 	y += 54
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") and not OS.has_feature("android"):
 		_dugme("Çıkış", Rect2(cx - 170, y, 340, 44), func(): get_tree().quit(), 18)
 	var ist := "Koşu %d  ·  Kurtuluş %d  ·  Toplam zombi %d" % [kayit["kosu"], kayit["kurtulus"], kayit["oldurme"]]
 	if kayit["en_iyi"] > 0.0:
@@ -367,6 +376,7 @@ func _karakter(i: int) -> int:
 	return clampi(int(kayit["karakter"][i]) if i < kayit["karakter"].size() else 0, 0, S.KARAKTERLER.size() - 1)
 
 func _nasil() -> void:
+	_nasil_acik = true
 	_temizle()
 	var e := _ekran_boyu()
 	_panel(Rect2(e.x * 0.5 - 540, 30, 1080, e.y - 100))
@@ -392,8 +402,8 @@ func basla(n: int) -> void:
 	kisi = n
 	var t := tohum if tohum != 0 else randi() % 1000000 + 1
 	dunya = Dunya.new(t, n, range(n).map(func(i): return S.KARAKTERLER[_karakter(i)]["id"]), _cephane())
-	sahne.kur(dunya)
 	sahne.serbest = false
+	sahne.kur(dunya)
 	girdiler = [Girdi.new(1)]
 	girdiler[0].tek = n == 1
 	var kollar := Input.get_connected_joypads()
@@ -424,8 +434,13 @@ func _duraklat() -> void:
 	_panel(Rect2(e.x * 0.5 - 200, e.y * 0.5 - 150, 400, 300))
 	_etiket("Duraklatıldı", Rect2(0, e.y * 0.5 - 130, e.x, 44), 32, P.KUM, kalin)
 	_dugme("Devam", Rect2(e.x * 0.5 - 150, e.y * 0.5 - 60, 300, 50), _devam).grab_focus()
-	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 0, 300, 50), func(): basla(kisi))
-	_dugme("Ana menü", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 60, 300, 50), _menu)
+	_dugme("Yeni şehir", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 0, 300, 50), func():
+		_kazanci_yaz()
+		basla(kisi))
+	_dugme("Ana menü", Rect2(e.x * 0.5 - 150, e.y * 0.5 + 60, 300, 50), func():
+		_kazanci_yaz()
+		_menu())
+	_etiket("Bırakırsan koşu biter, depoya %d parça gider." % dunya.depo_kazanci(), Rect2(e.x * 0.5 - 195, e.y * 0.5 + 116, 390, 26), 14, P.KUM)
 	if not dunya.kartlar.is_empty():
 		_etiket(_kart_adlari(), Rect2(e.x * 0.5 - 400, e.y * 0.5 + 162, 800, 30), 16, P.FENER)
 
@@ -486,6 +501,21 @@ func _tezgah() -> void:
 	var k := _dugme("Kapat (Esc)", Rect2(e.x * 0.5 - 100, e.y * 0.5 + 150, 200, 46), _devam, 18)
 	(ilk if ilk else k).grab_focus()
 
+## Koşunun parçasını ve öldürülen zombileri kayda geçirir. Yarıda bırakılan koşu düşmüş sayılır.
+func _kazanci_yaz() -> int:
+	var parca: int = dunya.depo_kazanci()
+	if oto_mod != "" or profil_mod != "":
+		return parca
+	for o in dunya.oyuncular:
+		kayit["oldurme"] += o.oldurme
+	if dunya.sonuc == "kurtuldu":
+		kayit["kurtulus"] += 1
+		if kayit["en_iyi"] <= 0.0 or dunya.zaman < kayit["en_iyi"]:
+			kayit["en_iyi"] = dunya.zaman
+	market.para_ekle(parca)
+	_kayit_yaz()
+	return parca
+
 func _sonuc() -> void:
 	durum = "sonuc"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -502,14 +532,7 @@ func _sonuc() -> void:
 		mesafe += o.mesafe
 	var eski_puan: int = market.puan.call()
 	var eski_efsane := _efsaneler()
-	kayit["oldurme"] += oldurme
-	if kurtuldu:
-		kayit["kurtulus"] += 1
-		if kayit["en_iyi"] <= 0.0 or dunya.zaman < kayit["en_iyi"]:
-			kayit["en_iyi"] = dunya.zaman
-	var parca: int = dunya.depo_kazanci()
-	market.para_ekle(parca)
-	_kayit_yaz()
+	var parca := _kazanci_yaz()
 	_temizle()
 	var e := _ekran_boyu()
 	_panel(Rect2(e.x * 0.5 - 300, e.y * 0.5 - 210, 600, 476))
@@ -568,8 +591,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				_duraklat()
 			elif durum == "duraklat" or durum == "tezgah":
 				_devam()
+			elif durum == "sonuc" or _nasil_acik:
+				_menu()
 			get_viewport().set_input_as_handled()
 		elif durum == "kart" and e.keycode >= KEY_1 and e.keycode <= KEY_3 and dunya.kart_sec(e.keycode - KEY_1):
+			for g: Girdi in girdiler:
+				g._onceki["s%d" % (e.keycode - KEY_1 + 1)] = true   # aynı basış silahı da değiştirmesin
 			_devam()
 		elif durum == "tezgah" and e.keycode >= KEY_1 and e.keycode <= KEY_4:
 			dunya.gelistir(dunya.tezgah_acik, S.GELISTIRMELER[e.keycode - KEY_1]["id"])
@@ -597,7 +624,7 @@ func _process(delta: float) -> void:
 	girdiler[0].fare_dunya = fd
 	girdiler[0].fare_var = not dokun.aktif
 	girdiler[0].dokunmatik = dokun.aktif
-	sahne.dokunmatik_pay(dokun.aktif)
+	sahne.kenar_payi()
 	arayuz.dokunmatik = dokun.aktif
 	_birikim = minf(_birikim + delta, ADIM * 4.0)
 	arayuz.nisangah = _fare if kisi >= 1 and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN and not dokun.aktif else Vector2(-1, -1)

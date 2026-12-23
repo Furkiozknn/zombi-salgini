@@ -181,6 +181,7 @@ const MARKET_ESIK := [30, 110, 240, 430, 700, 1050, 1500]   # 2-8. seviye için 
 const EFSANE_ZOMBI := 500        # kutup fenerini açan toplam zombi
 const MARKET_KURTULUS := 80      # bir kurtuluşun puanı; indirilen her zombi 1 puan
 const DEPO_ZOMBI := 25           # her 25 zombiye bir parça
+const DEPO_TABAN_SURE := 30.0   # bu süreyi geçen koşu en az 1, dört katını geçen 2 parça getirir
 const DEPO_KURTULUS := 6
 const SOBA_ESIK := 18.0          # cep sobası bu ısıda yanar
 const SOBA_ISI := 50.0

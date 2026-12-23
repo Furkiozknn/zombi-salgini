@@ -637,6 +637,18 @@ func _market_testi() -> void:
 	bekle(d.depo_kazanci() == 4 + 2, "dusen yarisini goturur", str(d.depo_kazanci()))
 	d.sonuc = "kurtuldu"
 	bekle(d.depo_kazanci() == 7 + S.DEPO_KURTULUS + 2, "kurtulan hepsini goturur")
+	d.sonuc = "oldu"
+	a.parca = 0
+	b.parca = 0
+	a.oldurme = 2
+	d.zaman = 10.0
+	bekle(d.depo_kazanci() == 0, "hemen olen kosu parca getirmez")
+	d.zaman = 39.0
+	bekle(d.depo_kazanci() == 1, "kisa kosu bir parca")
+	d.zaman = 150.0
+	bekle(d.depo_kazanci() == 2, "uzun kosu en az iki parca")
+	a.oldurme = 0
+	bekle(d.depo_kazanci() == 0, "bekleyerek parca kazanilmaz")
 
 func _yeni_zombi_testi() -> void:
 	var sayi := {}

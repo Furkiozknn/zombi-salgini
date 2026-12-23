@@ -177,6 +177,11 @@ func _notification(what: int) -> void:
 		_birak()
 
 
+## Gerçek bir klavye mi: telefonun geri ve ses tuşları da tuş olayı gönderir, onlar sayılmaz.
+static func klavye(e: InputEventKey) -> bool:
+	return (e.keycode > KEY_NONE and e.keycode < KEY_SPECIAL) or e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_TAB, KEY_SHIFT, KEY_CTRL]
+
+
 func _input(e: InputEvent) -> void:
 	if (_dikti or _yut) and (e is InputEventScreenTouch or e is InputEventScreenDrag or e is InputEventMouse):
 		get_viewport().set_input_as_handled()      # dokunuştan türeyen fare tıklaması da menüye geçmez
@@ -201,7 +206,7 @@ func _input(e: InputEvent) -> void:
 				_cubuk_oynat(c, e.position)
 		if e.index == _fare_parmak:
 			_fare(e.position, -1)
-	elif e is InputEventKey and not e.has_meta(IZ) and e.pressed and aktif:
+	elif e is InputEventKey and not e.has_meta(IZ) and e.pressed and aktif and klavye(e):
 		_dokunuldu = false         # gerçek klavye kullanılıyor: ekran tuşları kalkar
 
 

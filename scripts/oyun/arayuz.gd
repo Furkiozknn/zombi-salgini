@@ -258,8 +258,10 @@ func _draw() -> void:
 			draw_set_transform(Vector2(16, 14), 0.0, Vector2(ol, ol))
 			_oyuncu_paneli(o, Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO)
-		elif dokunmatik:            # ekran tuşlarının arasında, okunacak boyda
-			draw_set_transform(Vector2(ek.x * 0.5 - 430.0, ek.y - 172.0), 0.0, Vector2(1.7, 1.7))
+		elif dokunmatik:            # çubuk ile Saat düğmesinin arasında, sığdığı kadar büyük
+			var bos := ek.x - 760.0
+			var ob := clampf(bos / 384.0, 1.0, 1.7)
+			draw_set_transform(Vector2(270.0 + (bos - 384.0 * ob) * 0.5, ek.y - 96.0 * ob - 9.0), 0.0, Vector2(ob, ob))
 			_oyuncu_paneli(o, Vector2.ZERO)
 			draw_set_transform(Vector2.ZERO)
 		else:
@@ -413,7 +415,7 @@ func _oyuncu_paneli(o, p: Vector2) -> void:
 		if var_mi:
 			draw_line(q + Vector2(14, 9), q + Vector2(14 + [8, 12, 16, 18, 14][i], 9), P.SOLUK, 2.0)
 	_yaz("Çalar saat %d" % o.saat_n if dokunmatik else "Çalar saat %d  (%s)" % [o.saat_n, "G" if o.no == 1 else "Home"], p + Vector2(206, 67), 12, P.FENER if o.saat_n > 0 else Color(P.SOLUK, 0.5))
-	var esya := "Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca]
+	var esya := "Sargı %d  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, o.tahta, o.parca] if dokunmatik else "Sargı %d (%s)  ·  Tahta %d  ·  Parça %d" % [o.sargi_n, "Q" if o.no == 1 else "PgDn", o.tahta, o.parca]
 	var ex := 198 if dokunmatik else 206
 	var eb := 11 if dokunmatik else 12
 	while eb > 9 and yazi.get_string_size(tr(esya), HORIZONTAL_ALIGNMENT_LEFT, -1, eb).x > 378 - ex:   # İngilizcesi uzun: panelden taşmasın

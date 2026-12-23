@@ -129,3 +129,12 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - Ürün alanları `kd` ("n", "a", "e"; yoksa Standart) ve `kosul`. Efsane: `ana._basari(id)`; pilot montu `kurtulus >= 1`, kutup feneri `oldurme >= S.EFSANE_ZOMBI` (500). Yeni açılan efsane koşu sonunda "Markette yeni" satırına da yazılır.
 - Eski ürün kimlikleri, fiyatlar ve kilitler değişmedi; eski kayıt aynen açılır.
 - Fener rengi `sahne.fener` yalnız 1. oyuncuda; ışık gücü ve menzil aynı, oyuna etkisi yok.
+
+## v0.12.1 (23.12.2026): karakter testi düzeltmeleri ve Android
+- Karakter testinin bulguları düzeltildi. Zombi oyuncuya (`z.r + OYUNCU_R`) × 0.9'dan fazla yaklaşamaz; kamera payı (`kenar_payi`) artık bilgisayarda da var.
+- Kazanç: duraklatmadan "Ana menü" ya da "Yeni şehir" parçayı ve öldürülen zombiyi siliyordu (`_kazanci_yaz`). En az bir zombi öldürülen koşu 30 saniyeyi geçince 1, 2 dakikayı geçince 2 parça getirir (`DEPO_TABAN_SURE`).
+- Kart seçerken basılan 1-3 silahı da değiştiriyordu, düzeltildi.
+- Android: `ortak.gd` geri tuşu (ana menüde çıkar, başka yerde Esc), arkaya atılınca duraklatma, paylaşma menüsü, "Görüntü" ayarı, gizlilik metni. Paket betiği `D:\Claude Code\android\godot-yap.py` (`--dene` hızlı deneme APK'sı); izin yok, satış kodu yok. Kullanılmayan dosya bulunmadı.
+- Paket adı `io.github.furkiozknn.zombisalgini`. Uygulamada iki kişi, ikinci karakter ve Çıkış yok.
+- Telefon düzeltmeleri (altı oyunda ortak): geri ve ses tuşları klavye sayılmaz (`klavye()`; yoksa ekran düğmeleri kalkıyordu), kaynaklar penceresini açan dokunuş onu kapatmaz.
+- Galaxy Tab A7: menü 60, koşu 44-45 kare/sn, "Hafif" görüntüde 45-56; dokunmatik, geri tuşu, arkaya atma, market ve çıkış denendi. Dokunmatikte durum paneli çubukla "Saat" düğmesinin arasına sığacak boyda çizilir (`arayuz.gd`).

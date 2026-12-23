@@ -1,16 +1,19 @@
 extends CanvasLayer
 ## Oyunların ortak köşesi: dil (Türkçe/English), genel ses seviyesi ve oyun sonunda skor paylaşma.
-## Web'de seçim tarayıcıda saklanır ve bütün oyunlarda geçerlidir; masaüstünde user://ortak.cfg.
+## Web'de seçim tarayıcıda saklanır ve bütün oyunlarda geçerlidir; masaüstünde ve Android uygulamasında user://ortak.cfg.
 
 const Dil := preload("dil.gd")
 const Ceviri := preload("ceviri.gd")
 
 var menude := Callable()         # () -> bool: dil ve ses düğmeleri görünsün
 var alt_ekran := Callable()      # () -> bool: menünün alt ekranı; Android geri tuşu sayfadan çıkmaz, bir adım döner
+var ana_menude := Callable()     # () -> bool: ana menü; Android uygulamasında geri tuşu yalnız burada oyundan çıkar, öteki yerlerde Esc sayılır
+var ara_ver := Callable()        # () -> void: Android uygulaması arkaya atılınca oyunu durdurur
 var paylas := Callable()         # () -> String: paylaşılacak skor cümlesi ("" ise düğme yok)
 var adres := ""                  # paylaşılan bağlantı
 var kaynak: PackedStringArray = []   # hazır varlıkların kaynakları; sürüm yazısına dokununca açılır
 var _cerceve: bool = OS.has_feature("web") and bool(JavaScriptBridge.eval("window.self !== window.top"))
+var _android: bool = OS.has_feature("android")   # mağaza uygulaması; Android tarayıcısı değil
 var kose := Vector2(1, 0)        # düğmelerin köşesi (0-1)
 var pay_yeri := Vector2(1, 1)  # paylaş düğmesinin yeri (0-1)
 var ingilizce := false
@@ -40,12 +43,17 @@ var _oyunda := false
 var _kaynak_d: Button
 var _kaynak_p: PanelContainer
 var _kaynak_t := 0.0             # kapanırken aynı dokunuş alttaki menüye geçmesin
+var _kaynak_ilk := 0
 var _geri_cb: JavaScriptObject   # başvuru tutulmazsa tarayıcı geri çağrısı silinir
 
 ## Çizim çözünürlüğü: Godot tuvali devicePixelRatio ile boyutlar. Yavaş aygıtta oran düşürülür, arayüz boyu değişmez.
 const ORAN := """(()=>{if(window.foOran)return;const o=window.foOran={k:0};
 const g=Object.getOwnPropertyDescriptor(window,'devicePixelRatio')?.get,a=()=>g?g.call(window):1;
 Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>Math.min(a(),[2,1.15,0.8][o.k])})})()"""
+
+## Google Play gizlilik metnini uygulamanın içinde de ister.
+const GIZLILIK := ["Gizlilik\nOyun kişisel veri toplamaz; reklam, hesap ve izin yok.\nKayıtların yalnız bu cihazda ve açıksa kendi Google yedeğinde durur.\nUygulamayı kaldırınca silinir. Skorunu kime göndereceğini sen seçersin.\nSorular için Google Play sayfasındaki adrese yazabilirsin.",
+	"Privacy\nThe game collects no personal data; no ads, no account, no permissions.\nYour save stays on this device and, if enabled, in your own Google backup.\nIt is deleted when you uninstall. You choose who receives a shared score.\nFor questions, write to the address on the Google Play page."]
 
 ## Android geri tuşu oyun sırasında sayfayı kapatmaz, oyunu durdurur. Menüde ve durdurulmuşken geri tuşu olağan çalışır.
 const GERI := """(()=>{if(window.foGeri)return;let o=false;const it=()=>{if(o&&!(history.state&&history.state.fo))try{history.pushState({fo:1},'')}catch(e){}};
@@ -61,6 +69,8 @@ func _init() -> void:
 	dil.kur(Ceviri.TABLO, Ceviri.DOKUNMA)
 	if OS.has_feature("web"):
 		dokunma = bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
+	elif _android:
+		dokunma = true
 
 
 func _ready() -> void:
@@ -89,7 +99,7 @@ func _ready() -> void:
 		_kaynak_d.add_theme_font_size_override("font_size", 15)
 		_kaynak_d.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 		_kaynak_d.add_theme_constant_override("outline_size", 5)
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or _android:
 		_goruntu_d = _dugme("", _goruntu_degis, alt)
 	_dil_d = _dugme("", func() -> void: dil_sec(not ingilizce))
 	_dugme("-", func() -> void: ses_sec(ses - 0.1))
@@ -111,9 +121,11 @@ func _ready() -> void:
 	ses_sec(float(_oku("ses", "1")), false)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(ORAN, true)
+	if OS.has_feature("web") or _android:
 		_goruntu = _oku("goruntu", "oto")
 		var son := _oku(_kademe_adi(), "0")
 		_kademe_sec({"net": 0, "hafif": 2}.get(_goruntu, int(son)))
+	if OS.has_feature("web"):
 		JavaScriptBridge.eval(GERI, true)
 		_geri_cb = JavaScriptBridge.create_callback(_geri)
 		JavaScriptBridge.get_interface("foGeri").cb = _geri_cb
@@ -126,7 +138,10 @@ func _kademe_adi() -> String:
 
 func _kademe_sec(k: int) -> void:
 	kademe = clampi(k, 0, 2)
-	JavaScriptBridge.eval("foOran.k=%d" % kademe, true)
+	if _android:                    # hafifte 720 satır çizilip ekrana büyütülür
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if kademe > 0 else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	else:
+		JavaScriptBridge.eval("foOran.k=%d" % kademe, true)
 	if kalite.is_valid():
 		kalite.call(kademe)
 	_goruntu_yaz()
@@ -189,6 +204,20 @@ func _geri(_a: Array) -> void:
 		Input.parse_input_event(e)
 
 
+func _notification(ne: int) -> void:
+	if not _android:
+		return
+	if ne == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _kaynak_p != null:
+			_kaynak_ac(false)
+		elif ana_menude.is_valid() and ana_menude.call():
+			get_tree().quit()
+		else:
+			_geri([])
+	elif ne == NOTIFICATION_APPLICATION_PAUSED and ara_ver.is_valid():
+		ara_ver.call()
+
+
 ## `-- --dil=en` ile açılırsa kapanırken çevrilmemiş metinleri yazar (çeviri denetimi).
 func _exit_tree() -> void:
 	if "--dil=en" in OS.get_cmdline_user_args():
@@ -228,7 +257,7 @@ func _process(dt: float) -> void:
 	var b := get_viewport().get_visible_rect().size
 	# itch.io çerçevesinde sağ alt köşeyi tam ekran düğmesi kaplar: oradaki düğmeler sola kayar.
 	var bos := Vector2(b.x * 0.058, 0) if _cerceve else Vector2.ZERO
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or _android:
 		_hiz_olc(dt)
 	_yigin.visible = menude.is_valid() and menude.call()
 	var geri_oyunda: bool = not _yigin.visible or (alt_ekran.is_valid() and alt_ekran.call())
@@ -265,24 +294,31 @@ func _kaynak_ac(ac: bool) -> void:
 	_kaynak_p.add_theme_stylebox_override("panel", s)
 	var y := Label.new()
 	y.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	y.text = ("Credits" if ingilizce else "Kaynaklar") + "\n\n" + "\n".join(kaynak)
+	y.text = ("Credits" if ingilizce else "Kaynaklar") + "\n\n" + "\n".join(kaynak) + "\nGodot Engine · godotengine.org/license · MIT" + ("\n\n" + GIZLILIK[int(ingilizce)] if _android else "")
 	y.add_theme_font_size_override("font_size", 21)
 	y.add_theme_color_override("font_color", Color.WHITE)
 	_kaynak_p.add_child(y)
 	add_child(_kaynak_p)
+	_kaynak_ilk = Time.get_ticks_msec()
 	_kaynak_p.position = (get_viewport().get_visible_rect().size - _kaynak_p.get_combined_minimum_size()) / 2.0
+
+
+## Gerçek bir klavye mi: telefonun geri ve ses tuşları da tuş olayı gönderir, onlar sayılmaz.
+static func klavye(e: InputEventKey) -> bool:
+	return (e.keycode > KEY_NONE and e.keycode < KEY_SPECIAL) or e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_ENTER, KEY_TAB, KEY_SHIFT, KEY_CTRL]
 
 
 func _input(e: InputEvent) -> void:
 	if _kaynak_p != null and not e is InputEventMouseMotion:
 		get_viewport().set_input_as_handled()
-		if not e.is_pressed() and _kaynak_t <= 0.0 and (e is InputEventMouseButton or e is InputEventScreenTouch or e is InputEventKey):
+		# Açan dokunuşun kendi bırakma olayı pencereyi hemen kapatmasın.
+		if not e.is_pressed() and _kaynak_t <= 0.0 and Time.get_ticks_msec() - _kaynak_ilk > 250 and (e is InputEventMouseButton or e is InputEventScreenTouch or e is InputEventKey):
 			_kaynak_t = 0.15
 		return
 	var d := dokunma
 	if e is InputEventScreenTouch:
 		d = true
-	elif e is InputEventKey and e.pressed and not e.has_meta(&"ekran_tusu"):
+	elif e is InputEventKey and e.pressed and not e.has_meta(&"ekran_tusu") and klavye(e):
 		d = false
 	if d != dokunma:
 		dokunma = d
@@ -299,7 +335,7 @@ func dil_sec(en: bool, yaz := true) -> void:
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
 	_dil_d.text = "Türkçe" if en else "English"
 	if _kaynak_d != null:
-		_kaynak_d.text = "v" + _surum + (" · credits" if en else " · kaynaklar")
+		_kaynak_d.text = "v" + _surum + ((" · credits" if en else " · kaynaklar") if not _android else (" · credits, privacy" if en else " · kaynaklar, gizlilik"))
 	_goruntu_yaz()
 	_ses_yaz()
 	if yaz:
@@ -339,6 +375,14 @@ func _sakla(ad: String, deger: String) -> void:
 ## Telefonda paylaşma menüsü, bilgisayarda panoya kopyalama.
 func _paylas() -> void:
 	var metin := tr(paylas.call())
+	if _android:
+		var etkinlik: Variant = Engine.get_singleton("AndroidRuntime").getActivity()
+		var niyet: Variant = JavaClassWrapper.wrap("android.content.Intent")
+		var n: Variant = niyet.Intent("android.intent.action.SEND")
+		n.setType("text/plain")
+		n.putExtra("android.intent.extra.TEXT", metin + " " + adres)
+		etkinlik.startActivity(niyet.createChooser(n, "Share score" if ingilizce else "Skoru paylaş"))
+		return
 	_pay_t = 2.0
 	if not OS.has_feature("web"):
 		DisplayServer.clipboard_set(metin + " " + adres)

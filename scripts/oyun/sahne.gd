@@ -199,10 +199,7 @@ func kur(d) -> void:
 	kamera = Camera2D.new()
 	kamera.position_smoothing_enabled = true
 	kamera.position_smoothing_speed = 7.0
-	kamera.limit_left = 0
-	kamera.limit_top = 0
-	kamera.limit_right = S.W * S.T
-	kamera.limit_bottom = S.H * S.T
+	kenar_payi()
 	add_child(kamera)
 	kamera.position = d.merkez()
 	kamera.reset_smoothing()
@@ -215,9 +212,9 @@ func kalite(k: int) -> void:
 	for f in _fenerler:
 		f.shadow_filter = _suzgec
 
-## Telefonda harita kenarında oyuncu yazıların ve ekran tuşlarının altında kalmasın: kamera kenarı aşar, dışarısı ormandır.
-func dokunmatik_pay(acik: bool) -> void:
-	var p := Vector2i(420, 230) if acik else Vector2i.ZERO
+## Harita kenarında oyuncu yazıların ve ekran tuşlarının altında kalmasın: kamera kenarı aşar, dışarısı ormandır.
+func kenar_payi() -> void:
+	var p := Vector2i.ZERO if serbest else Vector2i(420, 230)   # menüde yalnız şehir görünür
 	kamera.limit_left = -p.x
 	kamera.limit_top = -p.y
 	kamera.limit_right = S.W * S.T + p.x

@@ -207,7 +207,11 @@ func depo_kazanci() -> int:
 		parca += S.DEPO_KURTULUS
 	else:
 		parca = ceili(parca * 0.5)
-	return parca + oldurme / S.DEPO_ZOMBI
+	# oynanmış her koşu bir iki parça getirir; hemen ölüp yeniden başlamak getirmez
+	var taban := 0
+	if oldurme > 0:
+		taban = int(zaman >= S.DEPO_TABAN_SURE) + int(zaman >= S.DEPO_TABAN_SURE * 4.0)
+	return maxi(parca + oldurme / S.DEPO_ZOMBI, taban)
 
 func _tur_degis(z: Zombi, tur: int) -> void:
 	z.tur = tur
@@ -1263,6 +1267,12 @@ func _zombi_adim(z: Zombi, dt: float) -> void:
 	z.itme = z.itme.lerp(Vector2.ZERO, minf(dt * 7.0, 1.0))
 	var adim_v := yon * hiz + z.itme + ayr * 6.0
 	z.p = _coz(z.p + adim_v * dt, z.r)
+	# oyuncunun altına girip görünmez olmasın
+	for q: Oyuncu in oyuncular:
+		var ara: Vector2 = z.p - q.p
+		var en_az: float = (z.r + S.OYUNCU_R) * 0.9
+		if not q.olu and not q.bindi and ara.length_squared() < en_az * en_az:
+			z.p = _coz(q.p + (ara.normalized() if ara.length_squared() > 0.01 else Vector2.RIGHT.rotated(z.p.x)) * en_az, z.r)
 	z.adim += adim_v.length() * dt
 	if z.p.x < 0 or z.p.y < 0 or z.p.x > S.W * S.T or z.p.y > S.H * S.T:
 		if z.tur == S.YAGMACI:
