@@ -37,7 +37,7 @@ on one screen. Made with Godot 4.
 
 | Eylem | 1. oyuncu | 2. oyuncu |
 |---|---|---|
-| Yürü | W A S D | Ok tuşları |
+| Yürü | W A S D (tek kişide oklar da olur) | Ok tuşları |
 | Nişan | Fare | Baktığın yön (yakındaki zombiye yardım) |
 | Ateş | Sol tık | Sağ Ctrl ya da Num 0 |
 | Koş | Shift | Sağ Shift ya da Num Enter |
@@ -72,6 +72,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.7.1`: tek kişide ok tuşları da yürütür.
 - `v0.7.0`: zombi iniltisi, hırıltı ve sürü sesi hazır ses kaydı. Menüdeki sürüm yazısına dokununca hazır varlıkların kaynakları açılır.
 - `v0.6.5`: Android geri tuşu oyun başlar başlamaz da duraklatır, sayfadan çıkarmaz.
 - `v0.6.4`: tablette akıcılık: çizim ve zombi hesabı hafifledi, yavaş aygıtta çözünürlük kendiliğinden iner (Görüntü: Otomatik / Net / Hafif). Harita kenarında oyuncu düğmelerin altında kalmaz, dışarısı ormandır. Dik tutunca uyarı oyunu durdurur ve oyuna girmeyi engellemez, Android geri tuşu duraklatır, menüde sürüm yazar.

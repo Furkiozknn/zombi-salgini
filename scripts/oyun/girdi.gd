@@ -15,6 +15,7 @@ const KOL := {"ates": JOY_BUTTON_RIGHT_SHOULDER, "etk": JOY_BUTTON_A, "doldur": 
 	"sargi": JOY_BUTTON_B, "kos": JOY_BUTTON_LEFT_SHOULDER, "firlat": JOY_BUTTON_DPAD_UP}
 
 var no := 1
+var tek := false                 # tek kişilik oyun: ok tuşları da yürütür
 var kol := -1                    # kullanılan oyun kolu
 var fare_dunya := Vector2.ZERO
 var fare_var := false
@@ -62,6 +63,8 @@ func _kol_b(ad: String) -> bool:
 func komut(o, dunya) -> Komut:
 	var k := Komut.new()
 	var h := Input.get_vector("p%d_sol" % no, "p%d_sag" % no, "p%d_yukari" % no, "p%d_asagi" % no)
+	if tek and h == Vector2.ZERO:
+		h = Input.get_vector("p2_sol", "p2_sag", "p2_yukari", "p2_asagi")
 	var nisan := Vector2.ZERO
 	var ates := _b("ates")
 	if kol >= 0:

@@ -89,3 +89,6 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 
 ## v0.7.0 (23.12.2026)
 - Zombi iniltisi, hırıltı ve sürü sesi hazır ses kaydı. Menüdeki sürüm yazısına dokununca hazır varlıkların kaynakları açılır.
+
+## v0.7.1 (23.12.2026)
+- Tek kişide ok tuşları da yürütür.
