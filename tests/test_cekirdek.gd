@@ -34,9 +34,35 @@ func _init() -> void:
 	_yeni_zombi_testi()
 	_fare_testi()
 	_market_testi()
+	_mermi_testi()
 	_hiz_testi()
 	print("SONUC: %d gecti, %d kaldi" % [gecti, kaldi])
 	quit()
+
+func _mermi_testi() -> void:
+	var d := _bos_dunya()
+	var o = d.oyuncular[0]
+	var k := Komut.new()
+	k.ates = true
+	k.ates_bas = true
+	o.sarjor[1] = 0
+	o.yedek["tabanca"] = 5
+	d.adim(1.0 / 60.0, [k])
+	bekle(o.silah == 1 and o.doldurma > 0.0, "yedek varken silah degismez, dolar")
+	o.doldurma = 0.0
+	o.yedek["tabanca"] = 0
+	for i in 30:
+		d.adim(1.0 / 60.0, [k])
+	bekle(o.silah == 0 and d.olaylar.any(func(e): return e["t"] == "mermi_bitti"), "mermi bitince levye")
+	d.yerler.append({"p": o.p, "tur": "tabanca", "n": 6})
+	for i in 5:
+		d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(o.silah == 1 and o.doldurma > 0.0, "mermi bulununca tabanca geri gelir")
+	d._silah_sec(o, 0)
+	d.yerler.append({"p": o.p, "tur": "tabanca", "n": 6})
+	for i in 5:
+		d.adim(1.0 / 60.0, [Komut.new()])
+	bekle(o.silah == 0, "kendi sectigi levye degismez")
 
 func _ulasilan(h: Harita, bas: Vector2i) -> PackedByteArray:
 	var gor := PackedByteArray()

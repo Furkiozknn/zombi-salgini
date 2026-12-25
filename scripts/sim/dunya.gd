@@ -16,6 +16,7 @@ class Oyuncu:
 	var dayan := 3.0
 	var silahlar := [true, true, false, false, false]
 	var silah := 1
+	var biten := 0                 # mermisi bitince kendiliğinden bırakılan silah: mermi bulununca geri alınır
 	var sarjor := [0, 12, 0, 0, 0]
 	var yedek := {"tabanca": 18, "fisek": 0, "tufek": 0, "ok": 0}
 	var karakter := "bekci"
@@ -483,7 +484,10 @@ func _oyuncu_adim(o: Oyuncu, k: Komut, dt: float) -> void:
 			else:
 				o.bekleme = 0.25
 				_olay({"t": "bos", "o": o.no, "p": o.p})
-				_doldur_basla(o)
+				if o.yedek[sil["mermi"]] > 0:
+					_doldur_basla(o)
+				else:
+					_mermi_bitti(o)
 	# etkileşim
 	_etkilesim(o, k, dt)
 
@@ -689,9 +693,22 @@ func _coz_buz(z: Zombi) -> void:
 
 func _silah_sec(o: Oyuncu, s: int) -> void:
 	o.silah = s
+	o.biten = 0
 	o.doldurma = 0.0
 	o.bekleme = maxf(o.bekleme, 0.25)
 	_olay({"t": "silah", "o": o.no, "s": s, "p": o.p})
+
+## Mermisi hiç kalmayan silahla ateşe basınca dolu olan bir başkasına, yoksa levyeye geçer.
+func _mermi_bitti(o: Oyuncu) -> void:
+	var eski := o.silah
+	var yeni := 0
+	for s: int in [3, 2, S.YAY, 1]:
+		if o.silahlar[s] and o.sarjor[s] + o.yedek[S.SILAHLAR[s]["mermi"]] > 0:
+			yeni = s
+			break
+	_silah_sec(o, yeni)
+	o.biten = eski if yeni == 0 else 0
+	_olay({"t": "mermi_bitti", "o": o.no, "s": yeni, "p": o.p})
 
 func _doldur_basla(o: Oyuncu) -> void:
 	if o.silah == 0:
@@ -865,7 +882,7 @@ func hasar_al(o: Oyuncu, h: float, kaynak: Vector2) -> void:
 	o.etk_sure = 0.0
 	o.sargi_sure = 0.0 if o.sargi_sure > 0.0 else o.sargi_sure
 	o.v += (o.p - kaynak).normalized() * 120.0
-	_olay({"t": "hasar", "o": o.no, "p": o.p, "h": h})
+	_olay({"t": "hasar", "o": o.no, "p": o.p, "h": h, "k": kaynak})
 	if o.can <= 0.0 and kartlar.has("son_nefes") and not son_nefes_bitti:
 		son_nefes_bitti = true
 		o.can = S.SON_NEFES_CAN
@@ -1055,6 +1072,9 @@ func _al(o: Oyuncu, y: Dictionary) -> void:
 	match y["tur"]:
 		"tabanca", "fisek", "tufek", "ok":
 			o.yedek[y["tur"]] = mini(o.yedek[y["tur"]] + n, SINIR[y["tur"]])
+			if o.silah == 0 and o.biten > 0 and S.SILAHLAR[o.biten]["mermi"] == y["tur"]:
+				_silah_sec(o, o.biten)
+				_doldur_basla(o)
 		"sargi":
 			o.sargi_n += n
 		"parca":
