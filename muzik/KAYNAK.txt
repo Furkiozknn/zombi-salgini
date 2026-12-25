@@ -1,3 +1,5 @@
 gece.ogg: "Sketchbook 2024-02-14_L01", Abstraction (Tallbeard Studios)
 Paket: FREE Music Loop Bundle, https://tallbeard.itch.io/music-loop-bundle
 Lisans: CC0 (kamu malı)
+
+Web açılışı için yeniden sıkıştırıldı (Ogg Vorbis, kalite 3).
