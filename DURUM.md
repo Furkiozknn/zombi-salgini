@@ -146,10 +146,13 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 ## v0.12.3 (25.12.2026)
 - Telefonda "Nasıl oynanır" açıkken geri tuşu artık sayfadan çıkarmaz, menüye döndürür. İngilizcede Türkçe kalan parça uyarıları çevrildi.
 
-## İlk dakika (25.12.2026, yayınlanmadı)
+## İlk dakika (25.12.2026, v0.12.4 ile yayında)
 - Mermisi hiç kalmayan silahla ateşe basınca dolu olan silaha, yoksa levyeye geçilir ve yazıyla söylenir; o silahın mermisi bulununca geri alınır (`_mermi_bitti`, `Oyuncu.biten`). Elle seçilen silaha karışmaz.
 - Can %40'ın altındayken elde sargı varsa oyuncunun yanında hatırlatılır; vuruşun yönü kırmızı yayla gösterilir (`arayuz._uyari_ciz`).
 - Dokunmatikte bildirimler ve etkileşim yazısı büyüdü, bildirimler üste alındı, hedef oku büyüdü; ilk görev yazısı 7 saniye durur.
+
+## v0.12.4 (25.12.2026)
+- Mermin bitince boş silahla kalmazsın: dolu silaha, yoksa levyeye geçilir, mermi bulununca geri alınır. Canın azalınca sargı hatırlatılır, vuruşun hangi yönden geldiği kırmızı yayla görünür. Telefonda yazılar büyüdü ve üste alındı, ilk görev yazısı daha uzun durur.
 
 ## Sonraki güncelleme (liste, 24.12.2026)
 
