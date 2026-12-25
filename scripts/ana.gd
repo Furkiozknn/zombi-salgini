@@ -90,6 +90,7 @@ func _ready() -> void:
 		"MickBoere, colorsCrimsonTears, Raining-0n-Satrn, lmbubec, InMotionAudio · Freesound · CC0"]
 	ortak.menude = func() -> bool: return durum in ["menu", "duraklat"] and not market.acik
 	ortak.ana_menude = func() -> bool: return durum == "menu" and not _nasil_acik and not market.acik
+	ortak.alt_ekran = func() -> bool: return _nasil_acik
 	ortak.ara_ver = func() -> void:
 		if durum == "oyun":
 			_duraklat()
