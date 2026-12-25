@@ -43,6 +43,7 @@ const TABLO := [
 	["Markette yeni: {}", "New in the market: {}"],
 	["# parça", "# parts"],
 	["# parça eksik", "# parts short"],
+	["# parça eksik.", "# parts short."],
 	["Market  ·  # parça", "Market  ·  # parts"],
 	["Depoya # parça", "# parts to the depot"],
 	["Koşuda topladığın parça depoya gelir: kurtulursan hepsi, düşersen yarısı.", "Parts from a run go to the depot: all if you escape, half if you fall."],
