@@ -143,13 +143,16 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - Oynanmış ilk koşu marketteki en ucuz ürüne yetecek kadar parça getirir.
 - Android paketi v0.12.2 (sürüm kodu 1, 24.12.2026) tablette eski paketin üstüne kuruldu, kayıt korundu; koşu, geri tuşu, ana ekrandan dönüş, ekran kapanması, zorla kapatma ve uçak kipinde açılış denendi, hata yok. APK 72,8 MB, AAB 51,7 MB. Mağaza metni ve görüntüleri `D:\Claude Code\android\zombi-salgini\magaza` içinde, betik `magaza.mjs`.
 
+## İlk dakika (25.12.2026, yayınlanmadı)
+- Mermisi hiç kalmayan silahla ateşe basınca dolu olan silaha, yoksa levyeye geçilir ve yazıyla söylenir; o silahın mermisi bulununca geri alınır (`_mermi_bitti`, `Oyuncu.biten`). Elle seçilen silaha karışmaz.
+- Can %40'ın altındayken elde sargı varsa oyuncunun yanında hatırlatılır; vuruşun yönü kırmızı yayla gösterilir (`arayuz._uyari_ciz`).
+- Dokunmatikte bildirimler ve etkileşim yazısı büyüdü, bildirimler üste alındı, hedef oku büyüdü; ilk görev yazısı 7 saniye durur.
+
 ## Sonraki güncelleme (liste, 24.12.2026)
 
 23.12.2026 karakter testi ve telefon boyu denemesinden kalanlar. Hiçbiri oyunu bozmuyor; işe başlarken önce hâlâ geçerli mi bak.
 
 - Ortak `market.gd` eski sürüm: sahip olunan ürünün sonraki kademesi kilitliyse ürün sönük ve "Kilitli" görünüyor. Yenisi `gece-vagonu/scripts/oyun/market.gd`.
-- Can %40'ın altına inince "Q: sargı kullan" uyarısı; vuruşun yönü ekranda gösterilsin.
-- Tablet ve telefon: ilk ipucu satırının sonu Sargı düğmesinin arkasında kalıyor.
 - Kilitli ürünlerde fiyat da yazsın; Marangoz düğmesinin yazısı sığmıyor.
 - Koşu ilk saniyelerde bırakılırsa tek kullanımlık ürünler geri gelsin; kurtuluştan sonra zorluk basamağı.
 - Telefonda yazılar küçük (13-21 birim, yaklaşık 7-10 dp).

@@ -424,7 +424,7 @@ func basla(n: int) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if oto_mod == "" and profil_mod == "" else Input.MOUSE_MODE_VISIBLE
 	kayit["kosu"] += 1
 	_kayit_yaz()
-	arayuz.bildir("Işıklı dolaplardan telsiz pillerini topla. Soğuk: ateşlerin yanında ısın.", P.KUM)
+	arayuz.bildir("Işıklı dolaplardan telsiz pillerini topla. Soğuk: ateşlerin yanında ısın.", P.KUM, 7.0)
 
 func _duraklat() -> void:
 	durum = "duraklat"

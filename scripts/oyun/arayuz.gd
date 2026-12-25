@@ -14,6 +14,7 @@ var _bildirim: Array = []        # {m, t, renk}
 var _suru_t := 0.0
 var _suru_yon := Vector2.RIGHT
 var _hasar := [0.0, 0.0]
+var _vuruslar: Array = []         # son vuruşların yeri: {o, k, t}
 var _zaman := 0.0
 var dokunmatik := false           # ekran tuşları açık
 var nisangah := Vector2(-1, -1)
@@ -49,8 +50,8 @@ func _kat(ciz: Callable) -> Control:
 	add_child(c)
 	return c
 
-func bildir(m: String, renk := P.KUM) -> void:
-	_bildirim.append({"m": m, "t": 0.0, "renk": renk})
+func bildir(m: String, renk := P.KUM, sure := 3.2) -> void:
+	_bildirim.append({"m": m, "t": 3.2 - sure, "renk": renk})
 	if _bildirim.size() > 4:
 		_bildirim.remove_at(0)
 
@@ -61,6 +62,11 @@ func olay(e: Dictionary) -> void:
 			_suru_yon = e["yon"]
 		"hasar":
 			_hasar[e["o"] - 1] = 1.0
+			_vuruslar.append({"o": e["o"], "k": e["k"], "t": 0.0})
+			if _vuruslar.size() > 4:
+				_vuruslar.remove_at(0)
+		"mermi_bitti":
+			bildir("Mermi bitti: levyeye geçtin. Dolaplarda mermi ara." if e["s"] == 0 else "Mermi bitti: %s elinde." % S.SILAHLAR[e["s"]]["ad"], P.ALARM)
 		"aldi":
 			var m := ""
 			match e["tur"]:
@@ -129,6 +135,9 @@ func _process(delta: float) -> void:
 	_kar_adim(delta)
 	for i in 2:
 		_hasar[i] = maxf(_hasar[i] - delta * 1.8, 0.0)
+	for v: Dictionary in _vuruslar:
+		v["t"] += delta
+	_vuruslar = _vuruslar.filter(func(v: Dictionary) -> bool: return v["t"] < 0.9)
 	var i2 := 0
 	while i2 < _bildirim.size() and not yalniz_hava:
 		_bildirim[i2]["t"] += delta
@@ -291,7 +300,7 @@ func _draw() -> void:
 	var gen := yazi.get_string_size(tr(metin), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
 	_panel(Rect2(ek.x * 0.5 - gen * 0.5, 14, gen, 38))
 	_yaz(metin, Vector2(ek.x * 0.5 - gen * 0.5, 40), 20, P.FENER if dunya.faz != "yol" else P.KUM, HORIZONTAL_ALIGNMENT_CENTER, gen)
-	_kenar_oku(_ekran(hedef), P.FENER if dunya.faz != "yol" else P.KUM, 14.0)
+	_kenar_oku(_ekran(hedef), P.FENER if dunya.faz != "yol" else P.KUM, 22.0 if dokunmatik else 14.0)
 	# güvenli evler (yakındaysa)
 	for b in dunya.harita.binalar:
 		if b["guvenli"]:
@@ -332,14 +341,36 @@ func _draw() -> void:
 			"yak": ad = "Ateş yak (1 tahta)"
 		var sp := _ekran(o.p) + Vector2(0, -48)
 		var t2 := "%s  %s" % [tus, ad]
-		var w := yazi.get_string_size(tr(t2), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
-		_panel(Rect2(sp.x - w * 0.5, sp.y - 20, w, 28))
-		_yaz(t2, Vector2(sp.x - w * 0.5, sp.y), 16, P.KUM, HORIZONTAL_ALIGNMENT_CENTER, w)
+		var tb := 24 if dokunmatik else 16
+		var w := yazi.get_string_size(tr(t2), HORIZONTAL_ALIGNMENT_LEFT, -1, tb).x + 20.0
+		_panel(Rect2(sp.x - w * 0.5, sp.y - tb - 4, w, tb + 12))
+		_yaz(t2, Vector2(sp.x - w * 0.5, sp.y), tb, P.KUM, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_uyari_ciz()
 	# bildirimler
+	var yb := 26 if dokunmatik else 18          # telefonda 18 okunmuyor; altta düğmeler var, yazı üstte durur
 	for i in _bildirim.size():
 		var b2: Dictionary = _bildirim[i]
 		var a2: float = clampf((3.2 - b2["t"]) / 0.5, 0.0, 1.0)
-		_yaz(b2["m"], Vector2(0, ek.y - (195 if dokunmatik else 150) - (_bildirim.size() - 1 - i) * 26), 18, Color(b2["renk"], a2), HORIZONTAL_ALIGNMENT_CENTER, ek.x)
+		_yaz(b2["m"], Vector2(0, 178.0 + i * 34 if dokunmatik else ek.y - 150 - (_bildirim.size() - 1 - i) * 26), yb, Color(b2["renk"], a2), HORIZONTAL_ALIGNMENT_CENTER, ek.x)
+
+## Vuruşun geldiği yön oyuncunun çevresinde bir yay; can azken eldeki sargı hatırlatılır.
+func _uyari_ciz() -> void:
+	for v: Dictionary in _vuruslar:
+		var o = dunya.oyuncular[v["o"] - 1]
+		if o.ayakta():
+			var a: float = ((v["k"] as Vector2) - o.p).angle()
+			draw_arc(_ekran(o.p), 58.0, a - 0.5, a + 0.5, 14, Color(P.ALARM, 0.9 - v["t"]), 7.0, true)
+	for o in dunya.oyuncular:
+		if not o.ayakta() or o.sargi_n <= 0 or o.sargi_sure > 0.0 or o.can > o.can_max * 0.4:
+			continue
+		var m := "Canın az: Q ile sargı kullan" if o.no == 1 else "Canın az: PgDn ile sargı kullan"
+		var boy := 26 if dokunmatik else 18
+		var g := yazi.get_string_size(tr(m), HORIZONTAL_ALIGNMENT_LEFT, -1, boy).x + 28.0
+		var sp := _ekran(o.p) + Vector2(0, 74 + boy)
+		var sag := size.x - (480.0 if dokunmatik and sp.y > size.y - 380.0 else 20.0)      # düğmelerin altına girmesin
+		sp.x = clampf(sp.x, (280.0 if dokunmatik else 20.0) + g * 0.5, sag - g * 0.5)
+		_panel(Rect2(sp.x - g * 0.5, sp.y - boy - 4, g, boy + 16))
+		_yaz(m, Vector2(sp.x - g * 0.5, sp.y), boy, Color(P.FENER, 0.85 + 0.15 * sin(_zaman * 7.0)), HORIZONTAL_ALIGNMENT_CENTER, g)
 
 ## Pil eksikse en yakın açılmamış pil dolabı ya da yerdeki pil; yoksa (-1, -1).
 static func pil_hedefi(d, m: Vector2) -> Vector2:
@@ -433,7 +464,8 @@ func _kenar_oku(sp: Vector2, renk: Color, boy: float) -> void:
 	if d.x != 0.0:
 		t = minf(t, absf((ic.size.x * 0.5) / d.x))
 	if d.y != 0.0:
-		t = minf(t, absf((ic.size.y * 0.5) / d.y))
+		var yari := ek.y * 0.5 - 205.0 if dokunmatik and d.y > 0.0 else ic.size.y * 0.5      # telefonda durum panelinin üstünde kalsın
+		t = minf(t, absf(yari / d.y))
 	var uc := orta + d * t
 	_ok(uc, d.normalized(), renk, boy)
 
