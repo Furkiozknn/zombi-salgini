@@ -74,6 +74,7 @@ Zorluk yalnız botla ölçüldü: sıradan bot altı koşunun ikisinde kurtuldu.
 
 ## Sürüm
 
+- `v0.12.3`: telefonda "Nasıl oynanır" açıkken geri tuşu artık sayfadan çıkarmaz, menüye döndürür. İngilizcede Türkçe kalan parça uyarıları çevrildi.
 - `v0.12.2`: oynanmış ilk koşu marketteki en ucuz ürüne yetecek kadar parça getirir.
 - `v0.12.1`: zombiler artık karakterinin altına girip kaybolmaz; harita kenarında karakterin ekranın ortasında kalır; koşuyu bırakınca parçan silinmez ve oynanmış her koşu en az 1-2 parça getirir; Sargı yanında Q yazar; kartı 1-3 ile seçmek silahı değiştirmez; telefonda durum paneli ekran düğmelerinin altında kalmaz. Android uygulaması hazırlandı.
 - `v0.12.0`: marketteki ürünler dört kademeye ayrıldı: Standart, Nadir, Altın ve Efsane. İki yeni Efsane ürün parayla alınmaz, başarıyla açılır: bir kez kurtulunca reflektörlü pilot montu, toplam 500 zombide kutup ışığı renginde yanan fener. Aldığın ürünler ve parçan aynen duruyor.

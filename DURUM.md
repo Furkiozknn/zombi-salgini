@@ -143,6 +143,9 @@ zombi-salgini_20261219-040606_kis-guncellemesi.zip
 - Oynanmış ilk koşu marketteki en ucuz ürüne yetecek kadar parça getirir.
 - Android paketi v0.12.2 (sürüm kodu 1, 24.12.2026) tablette eski paketin üstüne kuruldu, kayıt korundu; koşu, geri tuşu, ana ekrandan dönüş, ekran kapanması, zorla kapatma ve uçak kipinde açılış denendi, hata yok. APK 72,8 MB, AAB 51,7 MB. Mağaza metni ve görüntüleri `D:\Claude Code\android\zombi-salgini\magaza` içinde, betik `magaza.mjs`.
 
+## v0.12.3 (25.12.2026)
+- Telefonda "Nasıl oynanır" açıkken geri tuşu artık sayfadan çıkarmaz, menüye döndürür. İngilizcede Türkçe kalan parça uyarıları çevrildi.
+
 ## Sonraki güncelleme (liste, 24.12.2026)
 
 23.12.2026 karakter testi ve telefon boyu denemesinden kalanlar. Hiçbiri oyunu bozmuyor; işe başlarken önce hâlâ geçerli mi bak.
